@@ -126,6 +126,7 @@ def note(args):
         args.doi = args.doi or state.get("doi")
         args.arxiv_id = args.arxiv_id or state.get("arxiv_id")
         args.zotero_key = args.zotero_key or state.get("zotero_key")
+        args.collection_key = args.collection_key or state.get("collection_key")
         args.year = args.year or state.get("year")
         args.venue = args.venue or state.get("venue")
     args.title = args.title or args.pdf.stem

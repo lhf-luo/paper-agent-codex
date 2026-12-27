@@ -1,0 +1,7 @@
+[
+  "NOTICE.md",
+  "pyproject.toml",
+  "uv.lock",
+  "scripts/desktop_zotero.py",
+  "scripts/library.py"
+]

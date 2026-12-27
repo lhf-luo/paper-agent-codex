@@ -1,0 +1,15 @@
+[
+  "scripts/panel_server.py",
+  "scripts/desk.py",
+  "scripts/reading_marks.py",
+  "assets/marks.js",
+  "scripts/library_view.py",
+  "assets/index.html",
+  "assets/style.css",
+  "assets/search.js",
+  "assets/desk.js",
+  "assets/library.js",
+  "assets/desk.css",
+  "assets/icons.js",
+  "assets/LICENSE-lucide"
+]

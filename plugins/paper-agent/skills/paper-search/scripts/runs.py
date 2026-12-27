@@ -132,12 +132,14 @@ def finalize_manifest(path, payload):
 
 async def start(plan, *, question=None, local_only=False):
     parse_plan(plan)
+    if local_only and "providers" in plan and plan["providers"] != ["dblp_local"]:
+        raise ValueError("本地任务不能使用在线来源")
     path = create(plan, question=question, local_only=local_only)
     print(f"search_run_id={path.name}", file=sys.stderr, flush=True)
     async with LiteratureCollector(
         on_page=lambda n, page: checkpoint(path, n, page)
     ) as collector:
-        providers = ("dblp_local",) if local_only else None
+        providers = ("dblp_local",) if local_only and "providers" not in plan else None
         return finish(path, await execute(plan, collector, providers=providers))
 
 

@@ -1,0 +1,18 @@
+[
+  "scripts/locate.py",
+  "references/reading.md",
+  "references/notes.md",
+  "references/understanding.md",
+  "scripts/paper_cache.py",
+  "scripts/understanding.py",
+  "scripts/read.py",
+  "scripts/reader.py",
+  "assets/pdfjs.zip",
+  "assets/icons.js",
+  "assets/LICENSE-lucide",
+  "assets/reader.html",
+  "assets/reader.css",
+  "assets/reader.js",
+  "pyproject.toml",
+  "uv.lock"
+]

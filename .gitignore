@@ -1,0 +1,31 @@
+# Maintainer tools only. Keep the runtime scripts inside plugins tracked.
+/scripts/
+
+# Local tests and fixtures at any level
+tests/
+test/
+test_*.py
+*_test.py
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Python environments and build outputs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+build/
+dist/
+wheels/
+
+# Local settings, workspaces and search results
+.env
+.env.*
+!.env.example
+.paper-agent/
+data/search_runs/
+literature_search/scrath/
+.vscode/
+.idea/

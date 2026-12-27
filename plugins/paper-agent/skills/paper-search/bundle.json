@@ -1,0 +1,16 @@
+[
+  "assets/ccf-2026.json",
+  "assets/sdk/pyproject.toml",
+  "assets/sdk/uv.lock",
+  "scripts/runs.py",
+  "scripts/workflow.py",
+  "scripts/local_search.py",
+  "references/dblp-local.md",
+  "references/other.md",
+  "scripts/screen.py",
+  "scripts/get_papers.py",
+  "scripts/panel.py",
+  "scripts/panel_data.py",
+  "scripts/zotero.py",
+  "scripts/zotero_local.py"
+]

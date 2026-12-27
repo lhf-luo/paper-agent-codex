@@ -1,8 +1,20 @@
 # Paper Agent
 
-Codex 本地科研助手。`paper-panel` 提供统一面板，`paper-search` 负责检索和筛选，`paper-reading` 负责阅读 PDF，`research-notes` 负责共享 Markdown 笔记，`zotero` 负责文库、收藏、引用及导入。文库命令改编自 OpenAI Zotero 0.1.2，说明见 `skills/zotero/NOTICE.md`。
+Codex 本地科研助手。`paper-panel` 提供统一面板，`paper-search` 负责检索和筛选，`paper-reading` 负责阅读 PDF，`research-notes` 负责共享 Markdown 笔记，`zotero` 负责文库、收藏、引用及导入。文库命令改编自 OpenAI Zotero 0.1.2，说明见 [Zotero NOTICE](plugins/paper-agent/skills/zotero/NOTICE.md)。
 
-## 安装
+## 从 GitHub 安装
+
+准备好 Git、支持 `codex plugin` 的 Codex CLI、uv 和 Python 3.12+。如果已经通过 ZIP 添加过同名市场，先用 `codex plugin marketplace list` 检查来源，避免重复添加。
+
+```powershell
+codex plugin marketplace add lhf-luo/paper-agent-codex
+codex plugin add paper-agent@paper-agent-local
+codex plugin list --marketplace paper-agent-local
+```
+
+安装后，在自己的研究目录新建 Codex 对话并选择 Paper Agent。开发和打包步骤见 [开发说明](DEVELOPMENT.md)。
+
+## 从 ZIP 安装
 
 需要支持 `codex plugin` 的 Codex CLI、`uv` 和 Python 3.12+。首次运行可能需要联网下载 Python 依赖。搜索和恢复历史不需要 Zotero。
 
@@ -35,15 +47,20 @@ paper-agent panel --browser
 在目标工作区新建一个本地对话，在插件选择器中选择 **Paper Agent**，然后描述研究问题：
 
 - 搜索近三年图协同过滤去噪论文，区分直接相关、背景与待核，在右侧展示。
+- 查 DOI 10.7717/peerj.4375 的参考文献，在右侧展示。
+- 哪些论文引用了这篇论文？按相关性筛选后打开清单。
+- 查这篇论文中 Heather A. Piwowar 的其他作品，排除原论文。
 - 打开上次的论文清单，不重新检索。
 - 仅检查本地环境配置，不联网。
 - 把清单中第 3、17 篇收藏到 Zotero 的 Fuzz 分类，先给我预览。
 - 从我的 Zotero 文库查找 Transformer 论文，列出引用键。
 - 将我选定的条目引用到 paper.tex 的指定标记处，并更新 references.bib。
 
+根据 DOI 查找引用、参考文献和作者作品时，SDK 会把 DOI 发送给 OpenAlex 和 Semantic Scholar，在返回的署名中按完整姓名定位作者，再向各自来源查询。仅有 arXiv ID 时，引用和作者查询使用 Semantic Scholar。结果沿用同一面板、历史和筛选流程。数据库覆盖、限流和分页限制可能导致清单不完整。
+
 检索会把查询词发送给适用的公开数据源；缺摘要时按需发送 DOI 或 arXiv ID。检索记录在调用方的 `data/search_runs/` 下，按工作区隔离，不会随插件更新删除。不要在插件安装目录发起研究任务。面板只监听本机，关闭所有页面约 15 分钟后退出，也可手动停止。CCF 依据内置 2026 目录，未确定的不标等级。
 
-可选变量：`LITERATURE_SEARCH_OPENALEX_API_KEY`、`LITERATURE_SEARCH_OPENALEX_MAILTO`、`LITERATURE_SEARCH_SEMANTIC_SCHOLAR_API_KEY`、`LITERATURE_SEARCH_DBLP_LOCAL_URL`、`LITERATURE_HTTP_PROXY`。内网 DBLP 未部署时留空；限定会议检索依赖该服务。不要把密钥填入插件文件。在线数据库可能限流，注意面板的部分结果提示。
+可选变量：`LITERATURE_SEARCH_OPENALEX_API_KEY`、`LITERATURE_SEARCH_OPENALEX_MAILTO`、`LITERATURE_SEARCH_SEMANTIC_SCHOLAR_API_KEY`、`LITERATURE_SEARCH_DBLP_LOCAL_URL`、`LITERATURE_HTTP_PROXY`。内网 DBLP 未部署时留空；带主题的限定会议检索和精确场所匹配依赖该服务。无主题的会议浏览也可用在线 DBLP 按词元查询。不要把密钥填入插件文件。在线数据库可能限流，注意面板的部分结果提示。
 
 文库操作只需运行 Zotero 桌面端并开启本地 API。两个入口都直连 `127.0.0.1:23119`，不用另装插件。面板和对话可选择已有分类或新建子分类，预览并确认后才会保存。首次可能需要桌面授权；一次性授权仅供一次写请求，批量保存可能多次弹窗。可选的 `ZOTERO_LOCAL_API_KEY` 和 `ZOTERO_SERVER_ID` 只从环境读取，不要写入项目。导入 BibTeX/RIS 使用桌面端当前选中的分类，确认后请保持选择不变，直至完成。
 
@@ -81,9 +98,24 @@ PDF 在面板里首次渲染成功时自动标为「阅读中」。在阅读器�
 
 可直接问“这一页的公式在约束什么？”或“把刚才关于图 3 的讨论补进笔记”。只有要求记录时才保存。
 
-将已有文件夹作为 Obsidian 仓库打开，在对话中指定它为共享笔记仓库。配置存在 `~/.config/paper-agent/notes.json`，可用 `PAPER_AGENT_VAULT` 临时指定其他仓库。搜索历史仍按工作区隔离。首次保存默认到 `Papers/Inbox`；说“这个工作区以后默认保存到 Fuzz/Kernel”可在工作区 `.paper-agent/notes.json` 设置分类，也可以只指定本次分类。
+将已有文件夹作为 Obsidian 仓库打开，在对话中指定它为共享笔记仓库。配置存在 `~/.config/paper-agent/notes.json`，可用 `PAPER_AGENT_VAULT` 临时指定其他仓库。搜索历史仍按工作区隔离。未绑定 Zotero 的新笔记默认保存到 `Papers/Inbox`，可用工作区 `.paper-agent/notes.json` 设置默认分类。
 
 笔记查找扫描仓库非隐藏目录中的 Markdown 文件头，识别 DOI、arXiv 编号、Zotero 文库与条目键、PDF 指纹。保留文件头即可自行移动或重命名。已有笔记优先；仅标题相同、存在冲突或多份匹配时需核对。旧版笔记不会自动迁移，带 `pdf_sha256` 的旧笔记放入新库后可以按原 PDF 识别。无需另建索引。
+
+## 按 Zotero 分类同步 Obsidian
+
+在 Zotero 个人库手动调整分类后，对 Paper Agent 说“同步笔记”，或使用下面的命令。旧版全局启动器需要重新执行安装脚本，详见上文。预览不写文件。
+
+```powershell
+paper-agent sync --dry-run
+paper-agent sync
+```
+
+AI 按你的要求调整 Zotero 分类后，会按技能指令整批调用一次同步。打开面板或重启时不会同步，也没有轮询。同步只读取本机个人库，不改 Zotero。
+
+- **Papers** 通过 Zotero 父条目键定位。优先保留有效主分类，新建时优先从打开论文的分类保存，其次选最深分类，同深度按分类键排序。其余分类生成嵌入链接。编辑正文即可，勿修改带“链接”后缀的文件。无分类的条目使用 Inbox。
+- **Ideas 与 Comparisons** 从关联论文的全部分类及祖先中取交集，选最深的公共分类。并列时优先保留有效位置，否则按分类键选择。没有公共分类就放在各自区域的根目录。通过插件新增关联后立即重算这一篇的位置。手动新增论文双链后可运行同步。
+- **保护与备份** 缺少条目键、条目已删除、依赖不完整或入口被手动编辑时保留原位置并报告待核对。路径冲突不会覆盖。移动时更新可识别的内部链接。变更前在仓库 `.paper-agent/sync-backups/` 按时间备份受影响的文件，`changes.json` 记录文件操作。首次同步建议先预览。
 
 ## 卸载
 

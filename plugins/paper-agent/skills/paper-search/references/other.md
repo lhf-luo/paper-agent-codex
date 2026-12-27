@@ -47,3 +47,7 @@ Invoke-Paper zotero preview $RunId --ids '3,17' --collection-key $Key
 ```
 
 按完整分类路径查找 `$Key`，同名有歧义时询问。使用 `--new-collection '子分类名'` 在所选分类下新建，不带 key 时在根目录新建；两项都省略则默认 `Paper Agent/<search_run_id>`。仅可指定清单中直接相关、背景和待核的编号。展示标题、编号和目标路径；说明按现有元数据收藏，不下载附件，已有条目会加入分类。等用户明确确认后执行 `Invoke-Paper zotero save $RunId --ids '3,17' --collection-key $Key --confirm <预览返回的 confirmation>`，保持分类参数不变。更换选择需重新预览。失败或超时先检查实际结果，不自动重试；同名冲突请用户核对。检索已有 Zotero 文库、导出、草稿引用和文件导入使用同一插件的 `zotero` 模块。
+
+## AI 调整分类后的笔记同步
+
+AI 完成 Zotero 分类调整或将已有条目加入新分类后，确认实际成功再读取同插件 `research-notes/SKILL.md`，整批自动调用一次 `Invoke-Notes sync`，无需再问。已执行过、仅预览、用户明确要求不同步或写入结果不确定时不重复调用。用户手动调整分类后，只在用户要求同步时调用。同步失败时单独说明，勿重做文库写入。启动、打开面板和普通检索不触发全库同步。

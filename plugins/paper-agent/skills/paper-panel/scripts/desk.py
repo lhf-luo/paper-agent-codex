@@ -56,6 +56,10 @@ class Desk:
                 saved[uid] = {"uid": uid, "title": str(tab["title"])[:600]}
                 if tab.get("zotero") and re.fullmatch(r"[A-Z0-9]{8}", tab["zotero"]):
                     saved[uid]["zotero"] = tab["zotero"]
+                if isinstance(tab.get("collection"), str) and re.fullmatch(
+                    r"[A-Z0-9]{8}", tab["collection"]
+                ):
+                    saved[uid]["collection"] = tab["collection"]
             if active and active not in saved:
                 raise ValueError("阅读标签已关闭")
             current = None
@@ -74,6 +78,8 @@ class Desk:
                     raise ValueError("无效的阅读位置")
                 current = dict(self.loaded[active], page=page)
                 positions[active] = dict(page=page, scale=scale, x=x, y=y)
+                if saved[active].get("collection"):
+                    current["collection_key"] = saved[active]["collection"]
                 parts = active.split(":")
                 if parts[0] == "z":
                     current.update(

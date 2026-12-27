@@ -1,0 +1,35 @@
+[project]
+name = "literature-search"
+version = "0.2.0"
+description = "Provider-independent literature search with structured queries"
+readme = "README.md"
+authors = [
+    { name = "lhf-luo", email = "123@qq.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1,<1",
+    "defusedxml>=0.7.1,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3.5,<10"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]
+
+[project.scripts]
+literature-search = "literature_search:main"
+paper-search = "literature_search.doctor:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"

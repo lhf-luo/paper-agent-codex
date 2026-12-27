@@ -1,4 +1,4 @@
 interface:
   display_name: "研究笔记"
-  short_description: "在共享 Obsidian 仓库中查找、创建或补充单篇论文的 Markdown 笔记"
+  short_description: "按 Zotero 分类同步论文笔记、研究问题和多篇对比"
   default_prompt: "请用 $research-notes 查找这篇论文的已有笔记。"

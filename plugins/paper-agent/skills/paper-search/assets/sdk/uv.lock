@@ -81,14 +81,14 @@ wheels = [
 
 [[package]]
 name = "literature-search"
-version = "0.1.0"
-source = { path = "literature_search-0.1.0-py3-none-any.whl" }
+version = "0.2.0"
+source = { path = "literature_search-0.2.0-py3-none-any.whl" }
 dependencies = [
     { name = "defusedxml" },
     { name = "httpx" },
 ]
 wheels = [
-    { filename = "literature_search-0.1.0-py3-none-any.whl", hash = "sha256:aefb46f38d3a8101a622d37cace12857cc03183720383d13a756dbe0c8e8f1e4" },
+    { filename = "literature_search-0.2.0-py3-none-any.whl", hash = "sha256:1877b08ab573fcf954e33a3d415fea418e79aa7f992a4fbfa1644b4b1437e5df" },
 ]
 
 [package.metadata]
@@ -108,7 +108,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "literature-search", path = "literature_search-0.1.0-py3-none-any.whl" },
+    { name = "literature-search", path = "literature_search-0.2.0-py3-none-any.whl" },
     { name = "pyyaml", specifier = ">=6,<7" },
 ]
 

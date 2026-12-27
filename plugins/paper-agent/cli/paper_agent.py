@@ -92,7 +92,14 @@ def main():
     parser.add_argument(
         "--version", action="store_true", help="Show the installed plugin version"
     )
-    panel = parser.add_subparsers(dest="command").add_parser(
+    commands = parser.add_subparsers(dest="command")
+    sync = commands.add_parser(
+        "sync", help="Align Obsidian notes with Zotero collections"
+    )
+    sync.add_argument(
+        "--dry-run", action="store_true", help="List proposed changes without writing"
+    )
+    panel = commands.add_parser(
         "panel", help="Start or reuse the panel for this directory"
     )
     views = panel.add_mutually_exclusive_group()
@@ -107,6 +114,28 @@ def main():
     root = installed()
     if args.version:
         return print(f"Paper Agent {root.name}")
+    if args.command == "sync":
+        skill = root / "skills/research-notes"
+        command = [
+            "uv",
+            "run",
+            "-q",
+            "--no-config",
+            "--isolated",
+            "--frozen",
+            "--project",
+            str(skill),
+            "python",
+            "-E",
+            "-B",
+            "-X",
+            "utf8",
+            str(skill / "scripts/research_notes.py"),
+            "sync",
+        ]
+        if args.dry_run:
+            command.append("--dry-run")
+        raise SystemExit(subprocess.run(command).returncode)
     url = panel_url(root, args.view)
     print(url, flush=True)
     if args.browser and not webbrowser.open(url):

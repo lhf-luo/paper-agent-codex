@@ -1,0 +1,7 @@
+[
+  "scripts/research_notes.py",
+  "scripts/questions.py",
+  "scripts/note_sync.py",
+  "pyproject.toml",
+  "uv.lock"
+]

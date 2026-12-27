@@ -101,7 +101,7 @@ function openBook(p, attachment) {
 	const existing = [...tabsById.values()].find(
 		(t) => t.zotero === p.key && p.pdfs.length === 1,
 	);
-	openDocument(existing || { uid: `z:${p.key}:${key}`, title: p.title });
+	openDocument(existing || { uid: `z:${p.key}:${key}`, title: p.title, collection: catalog.folder });
 }
 function closeBook() {
 	catalog.selected = null;

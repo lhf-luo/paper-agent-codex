@@ -18,6 +18,7 @@ function persist() {
 			uid: t.uid,
 			title: t.title,
 			zotero: t.zotero,
+			collection: t.collection,
 		})),
 		...positions[active],
 	};

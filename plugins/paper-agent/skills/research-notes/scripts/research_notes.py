@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
+import note_sync
 import questions
 
 CONFIG = Path.home() / ".config/paper-agent/notes.json"
@@ -110,24 +111,31 @@ def metadata(path):
 def catalog(root):
     import yaml
 
-    for path in root.rglob("*.md"):
-        if (
-            any(part.startswith(".") for part in path.relative_to(root).parts)
-            or path.resolve() != path
-        ):
-            continue
-        try:
-            data = metadata(path)
-        except (yaml.YAMLError, UnicodeError):
-            continue
-        yield path, data
+    for folder, dirs, files in root.walk():
+        # Never traverse sync backups, hidden folders or redirected directories.
+        dirs[:] = [
+            d
+            for d in dirs
+            if not d.startswith(".") and (folder / d).resolve() == folder / d
+        ]
+        for name in files:
+            if name.startswith(".") or not name.lower().endswith(".md"):
+                continue
+            path = folder / name
+            if path.is_symlink() or not path.is_file() or path.resolve() != path:
+                continue
+            try:
+                data = metadata(path)
+            except (yaml.YAMLError, UnicodeError):
+                continue
+            yield path, data
 
 
 def lookup(root, ids, title, entries=None):
     matches, suggestions = [], []
     wanted = title_key(title)
     for path, data in catalog(root) if entries is None else entries:
-        if data.get("type") == "research_question":
+        if data.get("type") in ("research_question", "comparison", "paper_embed"):
             continue
         other = identities(data)
         if not other and data.get("type") != "paper":
@@ -196,6 +204,8 @@ def note(root, args):
     import yaml
 
     ids = identities(vars(args))
+    if ids.get("zotero_key") and not note_sync.KEY.fullmatch(ids["zotero_key"]):
+        raise ValueError("请提供八位 Zotero 条目键")
     for key in ("doi", "arxiv_id"):
         if getattr(args, key) and key not in ids:
             raise ValueError(f"无效的 {key}")
@@ -208,10 +218,13 @@ def note(root, args):
     entries = list(catalog(root))
     result = lookup(root, ids, title, entries)
     if result["status"] == "review":
-        if args.body or args.open or args.rq:
+        if args.body or args.open or args.rq or args.comparison:
             raise ValueError("仅标题相符、标识冲突或有多份笔记，请先查找并人工核对")
         return result
     found = result["status"] == "found"
+    tree = None
+    layout = {}
+    warning = None
     if found:
         dest = Path(result["path"])
     else:
@@ -221,12 +234,21 @@ def note(root, args):
         if args.notes_dir:
             folder = args.notes_dir.resolve().relative_to(root).as_posix()
         directory = category(root, folder)
+        if ids.get("zotero_key"):
+            path, tree, warning = note_sync.placement(
+                ids, getattr(args, "collection_key", None)
+            )
+            directory = note_sync.checked(root, Path("Papers") / (path or "Inbox"))
         clean = re.sub(r'[<>:"/\\|?*#\[\]^\x00-\x1f]', " ", title)
         stem = " ".join(clean.split())[:96].strip(" .") or "Paper"
         dest = directory / (stem + ".md")
         if dest.exists():
             raise ValueError(f"同名文件存在，未覆盖：{dest}")
     linked = [questions.resolve(root, entries, ref) for ref in args.rq]
+    comparisons = [
+        questions.resolve(root, entries, ref, "comparison") for ref in args.comparison
+    ]
+    linked.extend(comparisons)
     if args.body:
         body = questions.body_text(args.body)
         if not body or not ids:
@@ -270,7 +292,14 @@ def note(root, args):
     if linked and not dest.is_file():
         raise ValueError("请先创建论文笔记再关联研究问题")
     for rq in linked:
-        questions.link(root, dest, rq)
+        questions.link(root, dest, rq, "comparison" if rq in comparisons else "rq")
+    if (args.body and not found and tree) or linked:
+        targets = [*linked]
+        if args.body and not found and tree:
+            targets.append(dest)
+        layout = note_sync.after_write(root, targets, tree=tree)
+        dest = note_sync.moved(root, dest, layout)
+        entries = list(catalog(root))
     if args.open:
         questions.open_note(dest)
     related = questions.related(root, dest, entries) if dest.is_file() else []
@@ -279,6 +308,8 @@ def note(root, args):
         "path": str(dest),
         "written": bool(args.body or linked),
         "related_questions": related,
+        **({"sync": layout} if layout else {}),
+        **({"warning": warning} if warning else {}),
         "folder": dest.parent.relative_to(root).as_posix(),
         "exists": dest.is_file(),
         "obsidian": "obsidian://open?path=" + quote(str(dest), safe="")
@@ -294,6 +325,7 @@ def note_arguments(cmd):
         "arxiv-id",
         "zotero-key",
         "zotero-library",
+        "collection-key",
         "folder",
     ):
         cmd.add_argument("--" + option)
@@ -302,6 +334,7 @@ def note_arguments(cmd):
     cmd.add_argument("--venue")
     cmd.add_argument("--open", action="store_true")
     cmd.add_argument("--rq", action="append", default=[])
+    cmd.add_argument("--comparison", action="append", default=[])
     cmd.add_argument("--notes-dir", type=Path, help="仓库内已有的论文分类路径")
     cmd.add_argument("--body", type=Path)
     cmd.add_argument("--append", action="store_true")
@@ -314,6 +347,8 @@ def main():
     commands.add_parser("vault").add_argument("path", type=Path)
     commands.add_parser("default").add_argument("folder")
     commands.add_parser("status")
+    sync = commands.add_parser("sync")
+    sync.add_argument("--dry-run", action="store_true")
     questions.add_commands(commands)
     for name in ("note", "inspect", "save", "open"):
         note_arguments(commands.add_parser(name))
@@ -323,11 +358,13 @@ def main():
             raise ValueError("请指定已存在的仓库目录")
         configure(CONFIG, "vault", str(args.path.resolve()))
     root = vault()
-    if args.command == "rq":
+    if args.command == "sync":
+        return note_sync.sync(root, dry_run=args.dry_run)
+    if args.command in ("rq", "comparison"):
         return questions.execute(root, args, list(catalog(root)), category)
     if args.command in ("note", "inspect", "save", "open"):
         if args.command in ("inspect", "open") and (
-            args.body or args.rq or args.append
+            args.body or args.rq or args.comparison or args.append
         ):
             raise ValueError("只读操作不接受写入参数")
         if args.command == "save" and not args.body:

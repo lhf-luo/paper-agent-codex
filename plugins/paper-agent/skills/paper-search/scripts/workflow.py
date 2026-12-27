@@ -16,6 +16,7 @@ from literature_search.providers.dblp_local.provider import (
     DblpLocalProvider,
     service_url,
 )
+from literature_search.search.related import OPERATIONS, RelatedRequest
 from literature_search.transport.http import HttpTransport
 from screen import load, numbers, print_titles, verify, visible_ids
 
@@ -45,6 +46,15 @@ async def search(payload, strict=False, local_only=False):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("请提供 question 作为本地任务名称")
     request = parse_plan(plan)
+    if isinstance(request, RelatedRequest):
+        if local_only or strict:
+            raise ValueError(
+                "论文关系查询不支持 --local 或 --strict。仅查本地请使用 local 子命令。"
+            )
+        manifest = await runs.start(
+            plan, question=question, local_only=plan.get("providers") == ["dblp_local"]
+        )
+        return show_results(manifest)
     if local_only or request.venues:
         if not service_url():
             raise ValueError(f"当前检索需要 DBLP Local，请检查 {URL_ENV}")
@@ -69,20 +79,22 @@ async def search(payload, strict=False, local_only=False):
 
 def show_results(manifest):
     path = runs.folder(manifest["search_run_id"])
-    reports = runs.read(path / "papers.json")["reports"]
-    limits = (
-        {"dblp_local_since": MIN_YEAR}
-        if any(r["provider"] == "dblp_local" for r in reports)
-        else {}
-    )
+    payload = runs.read(path / "papers.json")
+    reports = payload["reports"]
+    details = {}
+    if payload.get("plan", {}).get("operation") == "lookup":
+        details["records"] = [item["metadata"] for item in payload["items"]]
+    if any(r["provider"] == "dblp_local" for r in reports):
+        details["dblp_local_since"] = MIN_YEAR
     emit(
         {
             "run": path.name,
+            "batch": manifest["batch"],
             "status": manifest["status"],
             "count": manifest["count"],
             "unsupported": manifest["unsupported_queries"],
             "sources": coverage(reports),
-            **limits,
+            **details,
         }
     )
     if manifest["count"]:
@@ -135,7 +147,7 @@ def publish(run_id, data):
             or not all(isinstance(t, str) and t.strip() for t in pair)
         ):
             raise ValueError(f"第 {number} 篇需要 [研究重点,相关性依据]")
-        notes[number] = dict(focus=pair[0].strip(), relevance=pair[1].strip())
+        notes[number] = {"focus": pair[0].strip(), "relevance": pair[1].strip()}
     # Keep one atomic snapshot; historical split decisions/annotations remain readable.
     snapshot = {k: data[k] for k in ("batch", *groups)}
     runs.write(path / "decisions.json", {**snapshot, "items": notes})
@@ -145,6 +157,8 @@ def publish(run_id, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
+    for operation in OPERATIONS:
+        commands.add_parser(operation.replace("_", "-"))
     start = commands.add_parser("search")
     start.add_argument("--strict", action="store_true")
     start.add_argument(
@@ -190,7 +204,11 @@ def main():
         return emit({"url": launch(args.run)})
     data = json.load(sys.stdin)
     if not isinstance(data, dict):
-        raise ValueError("请通过 stdin 传入 JSON 对象")
+        raise TypeError("请通过 stdin 传入 JSON 对象")
+    if args.cmd.replace("-", "_") in OPERATIONS:
+        if "operation" in data:
+            raise ValueError("子命令已指定检索操作")
+        return asyncio.run(search({**data, "operation": args.cmd.replace("-", "_")}))
     if args.cmd == "search":
         return asyncio.run(search(data, args.strict, args.local))
     if args.cmd == "review":

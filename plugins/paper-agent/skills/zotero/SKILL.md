@@ -30,3 +30,7 @@ Invoke-Library status
 ## 导入文件
 
 先用 `Invoke-Library selected-target` 检查目标；请用户在 Zotero 中选好分类。`Invoke-Library import-bibtex --file new.bib` 或 `Invoke-Library import-ris --file new.ris` 只预览。展示文件、条目范围和目标，等用户明确确认后用同一命令加 `--confirm <预览返回的 confirmation>`。提醒用户操作完成前勿切换分类。失败时核对实际状态，不自动重试。搜索清单收藏由 `paper-search` 模块预览和记录，不要转成文件导入。
+
+## AI 调整分类后的笔记同步
+
+AI 完成 Zotero 分类调整或将已有条目加入新分类后，确认实际成功再读取同插件 `research-notes/SKILL.md`，整批自动调用一次 `Invoke-Notes sync`，无需再问。已执行过、仅预览、用户明确要求不同步或写入结果不确定时不重复调用。用户手动调整分类后，只在用户要求同步时调用。同步失败时单独说明，勿重做文库写入。启动、打开面板和普通检索不触发全库同步。
