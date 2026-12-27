@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 import httpx
+import zotero_credentials as credentials
 
 _DOI_PREFIX = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
 _ARXIV_PREFIX = re.compile(
@@ -52,6 +53,7 @@ class LocalLibrary:
         self.client = client
         self.auth = {}
         self.single_use = False
+        self.remembered = False
 
     def status(self):
         def ready(url, headers):
@@ -126,7 +128,7 @@ class LocalLibrary:
         response.raise_for_status()
         return {"status": response.status_code, "target": target}
 
-    def authorize(self):
+    def authorize(self, *, retry_server=None):
         response = self.client.get(API, headers=HEADERS)
         response.raise_for_status()
         server = response.headers.get("Zotero-Server-ID")
@@ -134,8 +136,11 @@ class LocalLibrary:
             raise ValueError(
                 "当前 Zotero 未提供本地写入授权，请检查版本和本地 API 设置"
             )
+        if retry_server is not None and server != retry_server:
+            raise ValueError("Zotero 数据库已切换，已停止写入，请重新预览")
         if self.auth.get("Zotero-Server-ID") == server:
             return
+        self.auth = {}
         headers = {**HEADERS, "Zotero-Server-ID": server}
         key = (
             os.getenv("ZOTERO_LOCAL_API_KEY")
@@ -143,6 +148,11 @@ class LocalLibrary:
             else None
         )
         self.single_use = False
+        self.remembered = False
+        if not key and retry_server is None:
+            key = credentials.read(server)
+            self.remembered = bool(key)
+        save_grant = False
         if not key:
             response = self.client.post(
                 API + "local/authorize",
@@ -153,22 +163,40 @@ class LocalLibrary:
             response.raise_for_status()
             grant = response.json()
             key = grant.get("key")
-            self.single_use = not grant.get("remember")
-        if not key:
-            raise ValueError("Zotero 未授权写入")
+            self.remembered = grant.get("remember") is True
+            self.single_use = not self.remembered
+            save_grant = self.remembered
+        if not isinstance(key, str) or not re.fullmatch(r"[!-~]+", key):
+            raise ValueError("未获得有效的 Zotero 写入授权")
+        if save_grant:
+            credentials.remember(server, key)
         self.auth = {**headers, "Zotero-API-Key": key}
 
     def write(self, method, resource, data, **headers):
         if not self.auth:
             self.authorize()
-        auth = self.auth
-        if self.single_use:
+        for attempt in range(2):
+            auth = self.auth
+            if self.single_use:
+                self.auth = {}
+            response = self.client.request(
+                method,
+                API + "users/0/" + resource,
+                headers={**auth, **headers},
+                json=data,
+            )
+            if response.status_code not in (401, 412):
+                return response.raise_for_status()
             self.auth = {}
-        response = self.client.request(
-            method, API + "users/0/" + resource, headers={**auth, **headers}, json=data
-        )
-        if response.status_code in (401, 412):
-            self.auth = {}
+            # Only a definite auth rejection permits one retry. A 412 could be
+            # a changed item version or a different database.
+            if response.status_code != 401 or not self.remembered:
+                break
+            server = auth["Zotero-Server-ID"]
+            credentials.forget(server, auth["Zotero-API-Key"])
+            if attempt:
+                break
+            self.authorize(retry_server=server)
         return response.raise_for_status()
 
     def pages(self, resource, **params):

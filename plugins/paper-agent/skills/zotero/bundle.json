@@ -3,6 +3,7 @@
   "pyproject.toml",
   "uv.lock",
   "scripts/desktop_zotero.py",
+  "scripts/zotero_credentials.py",
   "scripts/organize.py",
   "scripts/library.py"
 ]

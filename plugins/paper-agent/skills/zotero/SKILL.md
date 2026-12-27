@@ -21,6 +21,10 @@ Invoke-Library status
 
 检查 `local_api`（文库）和 `connector`（文件导入）。未就绪时请用户启动桌面端或在设置中开启本地 API，不修改偏好或重启应用，不请求用户在对话里提供密钥。
 
+## 本地写入授权
+
+只读查询不申请写入授权。用户在 Zotero 选择“始终允许”后，Windows 上的面板和命令行按数据库复用当前用户的凭据。普通“允许”仅供一次写入。不要替用户点击授权、索取密钥或把密钥写进命令、日志及项目文件。授权不替代收藏或分类方案确认。已保存的授权被明确拒绝时，底层最多重新申请一次。遇到版本冲突、超时或结果不明确时先检查实际状态，不重复写入。
+
 ## 查找与引用
 
 - `Invoke-Library search 'transformer' --limit 20 --with-bibtex-keys`。按需查询引用键；`inventory` 列出顶层条目，`citations --style apa` 返回格式化引用。默认每页 30，使用 `--start 30` 翻页，最多每页 100。`collections`、`tags`、`groups` 分别列出分类路径、标签和群组。只在用户要求时读取 `children 条目键`、`fulltext 附件键` 或 `file-url 附件键`。

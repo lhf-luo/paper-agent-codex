@@ -1,6 +1,6 @@
 {
   "name": "paper-agent",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "检索和阅读论文，追踪引用、参考文献和作者作品，按研究问题索引、查找及分类 Zotero 论文，同步 Obsidian 笔记。按名称打开 PDF 时，第一步只读 paper-reading/SKILL.md，不并行搜索文件；由 locate.py 统一定位。",
   "keywords": ["research", "literature", "papers", "CCF", "Zotero", "文献检索"],
   "skills": "./skills/",
