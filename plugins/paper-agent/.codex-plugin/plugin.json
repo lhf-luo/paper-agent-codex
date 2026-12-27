@@ -1,13 +1,13 @@
 {
   "name": "paper-agent",
-  "version": "0.14.0",
-  "description": "检索和阅读论文，追踪引用、参考文献和作者作品，按研究问题索引和整理 Zotero 论文，检查重复条目，恢复并同步 Obsidian 笔记关联。按名称打开 PDF 时，第一步只读 paper-reading/SKILL.md，不并行搜索文件；由 locate.py 统一定位。",
+  "version": "0.15.0",
+  "description": "检索和阅读论文，支持自定义默认提问、按 Zotero 分类为每篇论文创建独立阅读会话，追踪引用、参考文献和作者作品，按研究问题索引和整理文库，检查重复条目，恢复并同步 Obsidian 笔记关联。按名称打开 PDF 时，第一步只读 paper-reading/SKILL.md，不并行搜索文件；由 locate.py 统一定位。",
   "keywords": ["research", "literature", "papers", "CCF", "Zotero", "文献检索"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Paper Agent",
     "shortDescription": "在右侧切换检索清单、Zotero 文库和多篇 PDF，按当前页讨论论文",
-    "longDescription": "按问题检索筛选，在右侧打开 PDF，对照原页理解方法、图表和实验，跨工作区复用有页码的理解摘要并比较多篇论文。在共享 Obsidian 仓库中跨工作区查找和补充单篇笔记。可直连 Zotero 桌面端收藏文献、导出 BibTeX 和插入引用。需要本机 uv 和 Python 3.12 或更高版本。",
+    "longDescription": "按问题检索筛选，在右侧打开 PDF，对照原页理解方法、图表和实验，跨工作区复用有页码的理解摘要并比较多篇论文。可按同一段自定义提问，在独立会话中逐篇阅读 Zotero 分类下的论文。在共享 Obsidian 仓库中查找和补充单篇笔记。可直连 Zotero 桌面端收藏文献、导出 BibTeX 和插入引用。需要本机 uv 和 Python 3.12 或更高版本。",
     "category": "Education & Research",
     "capabilities": ["Interactive", "Read", "Write"],
     "composerIcon": "./assets/icon.png",

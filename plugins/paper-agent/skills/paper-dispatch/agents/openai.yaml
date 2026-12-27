@@ -1,0 +1,4 @@
+interface:
+  display_name: "分会话读论文"
+  short_description: "把 Zotero 分类或指定清单按论文分到独立会话，复用同一段阅读提问"
+  default_prompt: "请用 $paper-dispatch 为指定分类下的每篇论文单独新建会话，按默认提问阅读。"

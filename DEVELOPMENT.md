@@ -38,7 +38,9 @@ uv run --with pyyaml --frozen --project literature_search python -X utf8 -m pyte
 
 分类索引由 `research-notes/scripts/paper_index.py` 管理。提取结果用 Zotero 条目键与摘要指纹校验，Markdown 副本与笔记共用 `note_sync.py` 的备份和回滚。仅显式同步时重排已有索引，单篇笔记写入不会触发全库索引扫描。分类整理使用 `zotero/scripts/organize.py` 预览与校验方案，确认后逐条写入并回读核对。Zotero 端没有整批回滚，部分失败时请先核对实际状态。
 
-插件清单位于 `plugins/paper-agent/.codex-plugin/plugin.json`，市场条目 `paper-agent@paper-agent-local` 位于 `.agents/plugins/marketplace.json`。当前模块为 `paper-panel`、`paper-search`、`paper-reading`、`research-notes` 和 `zotero`。
+插件清单位于 `plugins/paper-agent/.codex-plugin/plugin.json`，市场条目 `paper-agent@paper-agent-local` 位于 `.agents/plugins/marketplace.json`。当前模块为 `paper-panel`、`paper-search`、`paper-reading`、`paper-dispatch`、`research-notes` 和 `zotero`。
+
+`paper-reading/scripts/reading_prompt.py` 输出用户的纯文本阅读提问，个人文件缺失或空白时读内置文件。普通阅读和分发共用此入口。`paper-dispatch/scripts/plan.py` 调用 `research-notes` 的 `note_sync.snapshot`、`paper_identity.Identity.groups` 和本地 PDF 定位接口，返回 `papers` 与 `review`，无需配置笔记仓库。建会话由 Codex 桌面端按用户明确要求执行。
 
 `paper-panel/scripts/panel_server.py` 负责本机服务，用 `--open` 在任意工作区启动。`library_view.py` 通过文库模块读取书目和附件，`desk.py` 存储活动标签和位置。`paper-search/scripts/panel.py` 仅保留旧命令入口。`python tests/desk_smoke.py` 使用临时文库、两篇 PDF 和真实阅读命令验证标签切换和重启恢复。
 

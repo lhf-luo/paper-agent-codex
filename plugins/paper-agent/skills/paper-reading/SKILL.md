@@ -1,6 +1,6 @@
 ---
 name: paper-reading
-description: "打开、阅读和比较论文。按名称打开 PDF 时，先单独读取本入口，禁止并行运行 rg、列目录或搜索 Zotero 存储目录。只用 locate.py 定位。"
+description: "打开、阅读和比较论文。整篇阅读默认按用户的提问回答研究问题、方法和局限。按名称打开 PDF 时，先单独读取本入口，禁止并行运行 rg、列目录或搜索 Zotero 存储目录。只用 locate.py 定位。"
 ---
 
 ## 只打开 PDF
@@ -18,7 +18,7 @@ uv run -q --isolated --frozen --project "$s/../zotero" python -E -B -X utf8 "$s/
 
 打开统一右侧面板或浏览 Zotero 文库请用 `paper-panel`。回答“这一页、正在看的论文”前，每轮先用 `read.py current` 检查当前面板标签和物理页，切换标签后不能复用上轮的论文路径。无活动论文时不要猜测。
 
-指定清单编号、续读、解释、精读或比较时才读 [阅读指南](references/reading.md)。写笔记时才读 [笔记指南](references/notes.md)。
+要求每篇新建独立会话时用 `paper-dispatch`。在当前会话读论文、指定清单编号、续读、解释、精读或比较时读 [阅读指南](references/reading.md)。写笔记时才读 [笔记指南](references/notes.md)。
 
 `current.understanding` 仅表示 AI 对这份 PDF 已缓存的维度和状态，不代表用户读到哪里。只问位置或打开 PDF 时不要读取或生成理解。讨论或比较时按阅读指南复用和补充，不自动写笔记。
 

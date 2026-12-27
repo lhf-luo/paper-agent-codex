@@ -1,5 +1,7 @@
 [
   "scripts/locate.py",
+  "scripts/reading_prompt.py",
+  "references/reading-prompt.txt",
   "references/reading.md",
   "references/notes.md",
   "references/understanding.md",

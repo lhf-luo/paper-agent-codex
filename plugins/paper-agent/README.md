@@ -1,6 +1,6 @@
 # Paper Agent
 
-Codex 本地科研助手。`paper-panel` 提供统一面板，`paper-search` 负责检索和筛选，`paper-reading` 负责阅读 PDF，`research-notes` 负责共享 Markdown 笔记，`zotero` 负责文库、收藏、引用及导入。文库命令改编自 OpenAI Zotero 0.1.2，说明见 `skills/zotero/NOTICE.md`。
+Codex 本地科研助手。`paper-panel` 提供统一面板，`paper-search` 负责检索和筛选，`paper-reading` 负责阅读 PDF，`paper-dispatch` 负责分会话阅读，`research-notes` 负责共享 Markdown 笔记，`zotero` 负责文库、收藏、引用及导入。文库命令改编自 OpenAI Zotero 0.1.2，说明见 `skills/zotero/NOTICE.md`。
 
 ## 安装
 
@@ -73,6 +73,16 @@ paper-agent panel --browser
 按问题复用同一份 PDF 的概览、研究问题、洞察、方法、实验和局限。只打开论文不会自动生成总结。深入讨论后，助手按需保存有原文页码的摘要、事实及待确认项；比较多篇时先取同一维度的短摘要。重要细节仍需核对原文。缓存不是用户笔记，也不表示用户是否读完。
 
 首次写入时在当前用户主目录创建 `~/.paper-agent/cache`。可通过 `PAPER_AGENT_CACHE_DIR` 指定其他绝对路径，未设置或留空则使用默认目录。更换目录不会迁移旧数据。`papers/<PDF SHA-256>/understanding/` 按维度保存 JSON，`renders/` 只存按需渲染的页面。两者均为本机普通文件；同一用户下跨工作区复用，改名不影响，文件内容变更则分开。可删除对应缓存重建，不影响原 PDF、检索清单、Zotero 或笔记。建议选择私人、非同步目录。
+
+## 默认提问与分会话阅读
+
+说“帮我读一下这篇论文”时，默认按**研究问题、方法、局限**三部分回答，关键依据附 PDF 页码。想换提问，在 `~/.config/paper-agent/reading-prompt.txt` 中用 UTF-8 写一段自己的话即可。文件不存在或为空时使用内置提问。这个文件跨项目生效，升级不会覆盖它。本次明确提出的问题优先，追问和只打开 PDF 时不套用整篇提纲。
+
+在支持新建会话的 Codex 桌面端，可以这样说。
+
+> @Paper Agent 把 Zotero 的 Fuzz 分类和子分类下的论文，每篇单独新建一个会话，按默认提问阅读。
+
+默认只取指定分类本层。也可以先说“只预览分发清单”。明确要求分会话后，主会话统一提问、分发并汇报结果，各新会话只收到自己的论文信息和相同的阅读要求。缺少本地 PDF、条目标识有歧义或存在不同 PDF 版本时会列出待核对项。结果留在各会话里，想写入 Obsidian 可追加“同时保存单篇论文笔记”。
 
 ## 阅读和笔记
 
