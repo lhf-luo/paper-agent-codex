@@ -1,0 +1,4 @@
+interface:
+  display_name: "文献搜索"
+  short_description: "规划多来源论文检索，合并去重后按主题一次筛选最多 500 篇论文"
+  default_prompt: "请用 $paper-search 搜索相关文献，在右侧区分直接相关、背景和待核论文。"

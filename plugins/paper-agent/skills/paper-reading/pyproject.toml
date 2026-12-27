@@ -1,0 +1,5 @@
+[project]
+name = "paper-agent-reading"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pypdfium2==5.12.1", "pillow==11.3.0", "pyyaml>=6,<7"]

@@ -1,0 +1,8 @@
+[project]
+name = "paper-search-runtime"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["literature-search", "pyyaml>=6,<7"]
+
+[tool.uv.sources]
+literature-search = { path = "literature_search-0.1.0-py3-none-any.whl" }

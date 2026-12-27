@@ -1,0 +1,94 @@
+# Paper Agent
+
+Codex 本地科研助手。`paper-panel` 提供统一面板，`paper-search` 负责检索和筛选，`paper-reading` 负责阅读 PDF，`research-notes` 负责共享 Markdown 笔记，`zotero` 负责文库、收藏、引用及导入。文库命令改编自 OpenAI Zotero 0.1.2，说明见 `skills/zotero/NOTICE.md`。
+
+## 安装
+
+需要支持 `codex plugin` 的 Codex CLI、`uv` 和 Python 3.12+。首次运行可能需要联网下载 Python 依赖。搜索和恢复历史不需要 Zotero。
+
+使用带市场的 ZIP 时，先完整解压到一个准备长期保留的目录。在含 `.agents` 和 `plugins` 的目录打开 PowerShell：
+
+```powershell
+codex plugin marketplace add (Get-Location).Path
+codex plugin add paper-agent@paper-agent-local
+codex plugin list --marketplace paper-agent-local
+```
+
+如果已经有 `paper-agent-local`，先用 `codex plugin marketplace list` 确认来源，不要重复添加。纯插件 ZIP 的根目录是 `.codex-plugin`、`assets`、`skills`，适合放入已有市场的 `plugins/paper-agent/`，不等于市场根目录。
+
+## Windows 全局命令（可选）
+
+启动器和安装脚本位于插件包的 `cli/` 内。安装 `paper-agent@paper-agent-local` 后，在解压的市场根目录执行 `python -I .\plugins\paper-agent\cli\install.py`，纯插件包则执行 `python -I .\cli\install.py`。每台机器的当前用户注册一次，重新打开终端即可用。需要 `python` 和 `uv` 在 PATH 上。不需要管理员权限，插件本身不会自动修改 PATH。
+
+```powershell
+paper-agent --version
+paper-agent panel
+paper-agent panel --library
+paper-agent panel --search
+paper-agent panel --browser
+```
+
+命令使用终端当前目录，启动或复用其面板并打印本机链接。默认恢复上次视图；`--library` 打开文库视图，`--search` 指向搜索清单。两者都可以加 `--browser`，这会打开系统默认浏览器，不会控制 Codex 右侧。要在 Codex 内查看，使用输出的链接。无须模型调用。入口按已安装插件解析版本，不依赖源码目录。升级插件后不必修改路径；更新启动器时重跑注册脚本即可。卸载命令时在安装脚本后加 `--uninstall`，不会删除插件或工作区数据。
+
+## 使用
+
+在目标工作区新建一个本地对话，在插件选择器中选择 **Paper Agent**，然后描述研究问题：
+
+- 搜索近三年图协同过滤去噪论文，区分直接相关、背景与待核，在右侧展示。
+- 打开上次的论文清单，不重新检索。
+- 仅检查本地环境配置，不联网。
+- 把清单中第 3、17 篇收藏到 Zotero 的 Fuzz 分类，先给我预览。
+- 从我的 Zotero 文库查找 Transformer 论文，列出引用键。
+- 将我选定的条目引用到 paper.tex 的指定标记处，并更新 references.bib。
+
+检索会把查询词发送给适用的公开数据源；缺摘要时按需发送 DOI 或 arXiv ID。检索记录在调用方的 `data/search_runs/` 下，按工作区隔离，不会随插件更新删除。不要在插件安装目录发起研究任务。面板只监听本机，关闭所有页面约 15 分钟后退出，也可手动停止。CCF 依据内置 2026 目录，未确定的不标等级。
+
+可选变量：`LITERATURE_SEARCH_OPENALEX_API_KEY`、`LITERATURE_SEARCH_OPENALEX_MAILTO`、`LITERATURE_SEARCH_SEMANTIC_SCHOLAR_API_KEY`、`LITERATURE_SEARCH_DBLP_LOCAL_URL`、`LITERATURE_HTTP_PROXY`。内网 DBLP 未部署时留空；限定会议检索依赖该服务。不要把密钥填入插件文件。在线数据库可能限流，注意面板的部分结果提示。
+
+文库操作只需运行 Zotero 桌面端并开启本地 API。两个入口都直连 `127.0.0.1:23119`，不用另装插件。面板和对话可选择已有分类或新建子分类，预览并确认后才会保存。首次可能需要桌面授权；一次性授权仅供一次写请求，批量保存可能多次弹窗。可选的 `ZOTERO_LOCAL_API_KEY` 和 `ZOTERO_SERVER_ID` 只从环境读取，不要写入项目。导入 BibTeX/RIS 使用桌面端当前选中的分类，确认后请保持选择不变，直至完成。
+
+普通主题检索使用综合查询，必要时补充标题或摘要查询。指定检索字段或会议时不会自动放宽。按标题和必要的摘要筛选，不自动精读全文。新清单单独显示「直接相关」「背景」「待核」，排除项不展示。旧版三组清单保留原来的「保留」含义，不推断其相关程度。只有确认收藏时才写入 Zotero。
+
+## DBLP Local
+
+`LITERATURE_SEARCH_DBLP_LOCAL_URL` 指向已启动服务的根地址。普通检索按能力接入本地和在线来源；说“只查本地 DBLP”会将检索和摘要核对限制在本地。支持标题、词组、排除词、年份、精确会议或期刊、作者及 DOI 和 DBLP Key 查询。本地库从 2020 年起，不含摘要和全文。详见 `skills/paper-search/references/dblp-local.md`。
+
+## 统一面板
+
+在任意工作区说「@Paper Agent 打开右侧面板」。首次打开默认进入 Zotero 文库，无需先检索；左侧切换检索结果和文库，窄屏用分类按钮展开目录。单击看摘要，双击或点 PDF 图标在顶部开标签。文库读取本机 Zotero 个人库，不写入条目。附件图标表示有 PDF 记录，打开时才验证文件是否已在本机。
+
+切换标签、翻页时，当前工作区 `data/search_runs/.desk.json` 保存标签、阅读位置和最近阅读记录。Zotero 附件直接读取，不复制到工作区。问「我现在在看哪篇论文的第几页？」时助手按需读取当前面板状态；这不等同于读取原生文件预览的页码或选区。建议每个工作区保留一个面板窗口。返回清单或文库后不再把之前的 PDF 当作活动论文。
+
+## 论文理解缓存
+
+按问题复用同一份 PDF 的概览、研究问题、洞察、方法、实验和局限。只打开论文不会自动生成总结。深入讨论后，助手按需保存有原文页码的摘要、事实及待确认项；比较多篇时先取同一维度的短摘要。重要细节仍需核对原文。缓存不是用户笔记，也不表示用户是否读完。
+
+首次写入时在当前用户主目录创建 `~/.paper-agent/cache`。可通过 `PAPER_AGENT_CACHE_DIR` 指定其他绝对路径，未设置或留空则使用默认目录。更换目录不会迁移旧数据。`papers/<PDF SHA-256>/understanding/` 按维度保存 JSON，`renders/` 只存按需渲染的页面。两者均为本机普通文件；同一用户下跨工作区复用，改名不影响，文件内容变更则分开。可删除对应缓存重建，不影响原 PDF、检索清单、Zotero 或笔记。建议选择私人、非同步目录。
+
+## 阅读和笔记
+
+`read.py current` 按需查询当前论文的笔记。`note` 命中时仅返回 `exists`、仓库相对路径 `path` 和关联研究问题数量 `related_rq_count`，文件版本不同时增加 `different_pdf`。无匹配返回 `null`，有歧义或仓库不可用时返回 `status: review` 或 `status: unavailable`。不向对话返回笔记正文、问题列表或阅读标记。
+
+PDF 在面板里首次渲染成功时自动标为「阅读中」。在阅读器顶部、文库或清单中手动改为「已读完」或「未读」。阅读标记独立存放在当前笔记仓库的 `.paper-agent/reading.json`，同仓库的工作区共享。不会写进 `current`、搜索记录、Markdown 或 Zotero。此隔离针对常规插件接口，不是操作系统级权限隔离。没有配置仓库时隐藏标记，不影响阅读。旧笔记不会推断阅读状态。
+
+「有笔记」独立于阅读标记。论文笔记和研究问题可以单独保存、按需双向关联。新建的 RQ 使用稳定 ID 和 `Ideas` 下的分类，已有无 ID 的 `RQ1 - …` 可按相对路径选择。支持用标准输入直接提交 Markdown，详见 `skills/research-notes/SKILL.md`。
+
+只需打开 PDF 时，可以直接说“在右侧打开某篇论文的 PDF”。按名称依次匹配当前工作区的 PDF、本机 Zotero 文库中已下载的附件、当前工作区的阅读缓存。只查本地，不读取正文，不搜索其他工作区。多个候选会请你选择。
+
+在线原文使用 `LITERATURE_HTTP_PROXY`（未设置则直连）。本地 PDF 和已缓存的原文不走代理。
+
+从清单收藏只保存书目元数据，不查找、下载或上传 PDF。点击「阅读原文」优先复用缓存；本次清单已收藏的论文仅检查原 Zotero 条目的本机附件，缺失时请自行获取并附到原条目后重开，或选择本地 PDF。未收藏的搜索结果仍可在主动点击时预览公开 HTTPS 原文。面板文件上限 64 MB，检索原文缓存和页码在 `data/search_runs/<任务>/pdf/`。独立本地文件也可在对话中直接指定路径打开。
+
+可直接问“这一页的公式在约束什么？”或“把刚才关于图 3 的讨论补进笔记”。只有要求记录时才保存。
+
+将已有文件夹作为 Obsidian 仓库打开，在对话中指定它为共享笔记仓库。配置存在 `~/.config/paper-agent/notes.json`，可用 `PAPER_AGENT_VAULT` 临时指定其他仓库。搜索历史仍按工作区隔离。首次保存默认到 `Papers/Inbox`；说“这个工作区以后默认保存到 Fuzz/Kernel”可在工作区 `.paper-agent/notes.json` 设置分类，也可以只指定本次分类。
+
+笔记查找扫描仓库非隐藏目录中的 Markdown 文件头，识别 DOI、arXiv 编号、Zotero 文库与条目键、PDF 指纹。保留文件头即可自行移动或重命名。已有笔记优先；仅标题相同、存在冲突或多份匹配时需核对。旧版笔记不会自动迁移，带 `pdf_sha256` 的旧笔记放入新库后可以按原 PDF 识别。无需另建索引。
+
+## 卸载
+
+```powershell
+codex plugin remove paper-agent@paper-agent-local
+```
+
+卸载不会删除本地检索记录或已保存的 Zotero 条目。

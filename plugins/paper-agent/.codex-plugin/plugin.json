@@ -1,0 +1,22 @@
+{
+  "name": "paper-agent",
+  "version": "0.10.0",
+  "description": "搜索和阅读论文，整理 Obsidian 笔记和 Zotero 文库。按名称打开 PDF 时，第一步只读 paper-reading/SKILL.md，不并行搜索文件；由 locate.py 统一定位。",
+  "keywords": ["research", "literature", "papers", "CCF", "Zotero", "文献检索"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Paper Agent",
+    "shortDescription": "在右侧切换检索清单、Zotero 文库和多篇 PDF，按当前页讨论论文",
+    "longDescription": "按问题检索筛选，在右侧打开 PDF，对照原页理解方法、图表和实验，跨工作区复用有页码的理解摘要并比较多篇论文。在共享 Obsidian 仓库中跨工作区查找和补充单篇笔记。可直连 Zotero 桌面端收藏文献、导出 BibTeX 和插入引用。需要本机 uv 和 Python 3.12 或更高版本。",
+    "category": "Education & Research",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
+    "brandColor": "#13735F",
+    "defaultPrompt": [
+      "@Paper Agent 打开右侧面板。",
+      "@Paper Agent 搜索近三年关于图协同过滤去噪的论文，按相关性在右侧展示。",
+      "@Paper Agent 结合原图解释我正在看的这一页。"
+    ]
+  }
+}

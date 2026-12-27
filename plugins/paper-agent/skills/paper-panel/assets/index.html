@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Paper Agent</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/desk.css">
+  <script defer src="/icons.js"></script>
+  <script defer src="/search.js"></script>
+  <script defer src="/library.js"></script>
+  <script defer src="/marks.js"></script>
+  <script defer src="/desk.js"></script>
+</head>
+<body>
+<div id="rail" aria-label="工作区视图">
+  <div class="emblem" title="Paper Agent"><i data-icon="book-open"></i></div>
+  <button id="showSearch" aria-label="文献搜索结果" title="文献搜索结果"><i data-icon="search"></i></button>
+  <button id="showLibrary" aria-label="Zotero 文献库" title="Zotero 文献库"><i data-icon="library-big"></i></button>
+  <button id="stop" title="停止本工作区的面板服务" aria-label="停止服务"><i data-icon="power"></i></button>
+</div>
+<div id="surface">
+  <div id="strip"><button id="homeTab"></button><div id="documents" role="tablist" aria-label="已打开的论文"></div><div id="activeMark" hidden></div></div>
+  <div id="searchView" hidden>
+  <div id="noRuns" hidden><i data-icon="file-search"></i><strong>当前工作区暂无搜索结果</strong><button id="tryRuns"><i data-icon="rotate-ccw"></i>刷新</button></div>
+  <div id="results">
+<header>
+  <div class="heading"><i data-icon="book-open"></i><h1>论文清单</h1><span id="total"></span></div>
+  <button id="save" class="primary" disabled><i data-icon="bookmark-plus"></i><span>保存到 Zotero</span></button>
+  <div class="topic">
+    <label class="rankMenu history"><select id="history" aria-label="切换检索问题"></select><i data-icon="chevron-down"></i></label>
+    <button id="reload" title="刷新历史记录" aria-label="刷新历史记录"><i data-icon="rotate-ccw"></i></button>
+    <span id="partial" hidden>部分结果</span><span id="topic" role="status"></span>
+  </div>
+</header>
+<nav>
+  <div id="tabs" aria-label="筛选状态"></div>
+  <div class="filters">
+    <label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="搜索论文、作者或期刊" aria-label="搜索论文、作者或期刊"></label>
+    <label class="rankMenu"><select id="rank" aria-label="按 CCF 等级筛选"><option value="">CCF 全部</option><option value="A">CCF A</option><option value="B">CCF B</option><option value="C">CCF C</option></select><i data-icon="chevron-down"></i></label>
+    <div id="searchMarkFilter"></div>
+  </div>
+</nav>
+<main>
+  <section id="list" aria-label="论文列表">
+    <table>
+      <colgroup><col class="selectCol"><col class="titleCol"><col class="focusCol"><col class="relCol"><col class="venueCol"><col class="idCol"><col class="rankCol"></colgroup>
+      <thead><tr>
+        <th><input type="checkbox" id="all" aria-label="全选可见论文"></th>
+        <th><button data-sort="title">论文标题 <i data-icon="arrow-up-down"></i></button></th>
+        <th>研究重点</th><th>相关性</th>
+        <th><button data-sort="year">年份 / 期刊与会议 <i data-icon="arrow-up-down"></i></button></th>
+        <th>标识符</th><th><button data-sort="ccf">CCF <i data-icon="arrow-up-down"></i></button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" hidden><p>没有匹配的论文</p><button id="reset">清除筛选</button></div>
+  </section>
+  <aside hidden aria-label="来源详情">
+    <div class="detailTop"><strong>来源详情</strong><span id="position"></span>
+      <button id="prev" aria-label="上一篇" title="上一篇"><i data-icon="chevron-left"></i></button>
+      <button id="next" aria-label="下一篇" title="下一篇"><i data-icon="chevron-right"></i></button>
+      <button id="close" aria-label="关闭详情" title="关闭详情"><i data-icon="x"></i></button>
+    </div>
+    <article id="details"></article>
+  </aside>
+</main>
+<footer><span id="shown"></span><span id="chosen"></span><button id="clear" hidden>取消选择</button><span class="edition">CCF 2026</span></footer>
+  </div></div>
+  <div id="libraryView" hidden>
+    <div class="libTools">
+      <button id="foldersBtn" title="显示或隐藏分类" aria-label="分类"><i data-icon="panel-left"></i><span>分类</span></button>
+      <label class="search"><i data-icon="search"></i><input type="search" id="libQuery" aria-label="搜索文库" placeholder="搜索标题、作者、期刊或 DOI"></label>
+      <button id="pdfOnly" title="仅有 PDF 附件的条目" aria-label="仅有 PDF 附件" aria-pressed="false"><i data-icon="paperclip"></i></button>
+      <button id="syncLib" title="刷新 Zotero 文库" aria-label="刷新 Zotero 文库"><i data-icon="rotate-ccw"></i></button>
+    </div>
+    <div class="libBody">
+      <div id="shade" hidden></div><div id="folders" aria-label="文库分类"></div>
+      <div class="shelf">
+        <div class="shelfHeading"><strong id="shelfTitle">我的文库</strong><span id="libCount"></span><div id="libraryMarkFilter"></div></div>
+        <div id="libHead" class="bookRow"></div>
+        <div id="books" aria-label="文库条目"></div>
+        <div id="libDetail" hidden></div>
+      </div>
+    </div>
+  </div>
+  <div id="readers" hidden></div>
+</div>
+<dialog id="confirm">
+  <form method="dialog"><button aria-label="关闭预览" title="关闭预览"><i data-icon="x"></i></button></form>
+  <h2 id="dialogTitle">保存到 Zotero</h2>
+  <div class="folderHeader"><label for="destination">保存位置</label><button id="addFolder"><i data-icon="folder-plus"></i><span>新建分类</span></button></div>
+  <label class="rankMenu destination"><select id="destination"></select><i data-icon="chevron-down"></i></label>
+  <input id="folderName" hidden placeholder="新分类名称" aria-label="新分类名称" maxlength="150">
+  <p id="targetPath"></p>
+  <div id="preview"></div><p id="note"></p>
+  <div class="actions"><button id="cancel">取消</button><button class="primary" id="apply">确认保存</button></div>
+</dialog>
+<dialog id="stopDialog">
+  <h2>停止面板服务？</h2>
+  <p>此工作区已打开的面板将断开，检索记录和筛选结果仍保存在本地。</p>
+  <div class="actions"><button id="stay">取消</button><button id="stopNow" class="primary">停止服务</button></div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>阅读原文</title>
+  <link rel="stylesheet" href="web/pdf_viewer.css">
+  <link rel="stylesheet" href="reader.css">
+  <script type="module" src="reader.js"></script>
+</head>
+<body>
+  <header>
+    <button id="back" title="返回论文详情" data-icon="arrow-left">返回</button>
+    <strong id="title">阅读原文</strong>
+    <button id="local" title="选择这篇论文的本地 PDF" data-icon="folder-open"></button>
+    <input hidden type="file" accept="application/pdf,.pdf" id="file">
+  </header>
+  <nav hidden>
+    <button id="prev" title="上一页" data-icon="chevron-left"></button>
+    <input id="page" inputmode="numeric" aria-label="页码" value="1">
+    <span id="total"></span>
+    <button id="next" title="下一页" data-icon="chevron-right"></button>
+    <i></i>
+    <button id="out" title="缩小" data-icon="minus"></button>
+    <button id="scale" title="恢复原始大小">100%</button>
+    <button id="in" title="放大" data-icon="plus"></button>
+    <button id="fit" title="适合宽度" data-icon="move-horizontal"></button>
+    <i></i>
+    <button id="search" title="查找原文" data-icon="search"></button>
+    <button id="copy" title="复制论文、页码及选中文字" data-icon="copy"></button>
+  </nav>
+  <section id="bar" hidden>
+    <input id="query" type="search" aria-label="搜索原文" placeholder="查找原文">
+    <span id="count"></span>
+    <button id="before" title="上一个匹配" data-icon="chevron-left"></button>
+    <button id="after" title="下一个匹配" data-icon="chevron-right"></button>
+    <button id="close" title="关闭查找" data-icon="x"></button>
+  </section>
+  <main><div id="container" tabindex="0"><div id="viewer" class="pdfViewer"></div></div></main>
+  <section id="status" role="status">
+    <div><p id="message">正在打开原文…</p><button id="choose" hidden data-icon="folder-open">选择本地 PDF</button></div>
+  </section>
+  <output hidden></output>
+</body>
+</html>
