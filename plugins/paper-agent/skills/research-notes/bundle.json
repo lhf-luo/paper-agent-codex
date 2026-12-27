@@ -3,6 +3,7 @@
   "scripts/questions.py",
   "scripts/note_sync.py",
   "scripts/paper_index.py",
+  "scripts/paper_identity.py",
   "pyproject.toml",
   "uv.lock"
 ]

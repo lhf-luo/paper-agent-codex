@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import note_sync
+import paper_identity
 import paper_index
 import questions
 
@@ -73,6 +74,8 @@ def identities(data):
     )
     arxiv = re.sub(r"v\d+$", "", arxiv.split("?")[0].removesuffix(".pdf"))
     ids = {}
+    if field("paper_id"):
+        ids["paper_id"] = field("paper_id")
     if re.fullmatch(r"10\.\d+/\S+", doi):
         ids["doi"] = doi
         if not arxiv and doi.startswith("10.48550/arxiv."):
@@ -145,15 +148,27 @@ def lookup(root, ids, title, entries=None):
         common = ids.keys() & other.keys()
         same = [
             k
-            for k in ("doi", "arxiv_id", "zotero_key", "pdf_sha256")
+            for k in ("paper_id", "doi", "arxiv_id", "zotero_key", "pdf_sha256")
             if k in common and ids[k] == other[k]
         ]
         if "zotero_key" in same and ids["zotero_library"] != other["zotero_library"]:
             same.remove("zotero_key")
+        history = data.get("previous_zotero_keys")
+        if (
+            isinstance(history, list)
+            and ids.get("zotero_library") == "users/0"
+            and other.get("zotero_library") == "users/0"
+            and ids.get("zotero_key") in history
+        ):
+            same.append("previous_zotero_keys")
         conflicts = [
-            k for k in ("doi", "arxiv_id") if k in common and ids[k] != other[k]
+            k
+            for k in ("paper_id", "doi", "arxiv_id")
+            if k in common and ids[k] != other[k]
         ]
         row = {"path": str(path), "title": data.get("title", path.stem)}
+        if other.get("paper_id"):
+            row["paper_id"] = other["paper_id"]
         if same:
             matches.append(
                 {
@@ -223,6 +238,10 @@ def note(root, args):
         if args.body or args.open or args.rq or args.comparison:
             raise ValueError("仅标题相符、标识冲突或有多份笔记，请先查找并人工核对")
         return result
+    if ids.get("paper_id") and result["status"] == "not_found":
+        if args.body or args.open or args.rq or args.comparison:
+            raise ValueError("未找到指定 paper_id，不能用自定义 ID 创建笔记")
+        return result
     found = result["status"] == "found"
     tree = None
     layout = {}
@@ -264,8 +283,10 @@ def note(root, args):
         else:
             if args.append or not title:
                 raise ValueError("未找到可追加的笔记，新建需要标题")
+            result["paper_id"] = paper_identity.new_id()
             fields = {
                 "type": "paper",
+                "paper_id": result["paper_id"],
                 "title": title,
                 **ids,
                 "created": date.today().isoformat(),
@@ -322,6 +343,7 @@ def note(root, args):
 
 def note_arguments(cmd):
     for option in (
+        "paper-id",
         "title",
         "doi",
         "arxiv-id",
@@ -351,6 +373,9 @@ def main():
     commands.add_parser("status")
     sync = commands.add_parser("sync")
     sync.add_argument("--dry-run", action="store_true")
+    duplicates = commands.add_parser("duplicates")
+    duplicates.add_argument("--collection")
+    duplicates.add_argument("--recursive", action="store_true")
     paper_index.add_commands(commands)
     questions.add_commands(commands)
     for name in ("note", "inspect", "save", "open"):
@@ -363,6 +388,12 @@ def main():
     root = vault()
     if args.command == "sync":
         return note_sync.sync(root, dry_run=args.dry_run)
+    if args.command == "duplicates":
+        tree = note_sync.snapshot(
+            None, collection=args.collection, recursive=args.recursive, audit=True
+        )
+        entries = {path.relative_to(root): data for path, data in catalog(root)}
+        return paper_identity.duplicates(tree, entries)
     if args.command == "index":
         return paper_index.execute(root, args)
     if args.command in ("rq", "comparison"):

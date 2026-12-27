@@ -99,6 +99,13 @@ def main():
     index.add_argument("action", nargs="?")
     index.add_argument("options", nargs=argparse.REMAINDER)
     index.add_argument("-h", "--help", action="store_true")
+    duplicates = commands.add_parser(
+        "duplicates", help="Review duplicate Zotero records and note bindings"
+    )
+    duplicates.add_argument("--collection", help="Collection key or full path")
+    duplicates.add_argument(
+        "--recursive", action="store_true", help="Include child collections"
+    )
     sync = commands.add_parser(
         "sync", help="Align Obsidian notes with Zotero collections"
     )
@@ -120,7 +127,7 @@ def main():
     root = installed()
     if args.version:
         return print(f"Paper Agent {root.name}")
-    if args.command in ("sync", "index"):
+    if args.command in ("sync", "index", "duplicates"):
         skill = root / "skills/research-notes"
         command = [
             "uv",

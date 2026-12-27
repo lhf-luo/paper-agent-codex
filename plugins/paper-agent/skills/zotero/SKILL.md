@@ -35,11 +35,15 @@ Invoke-Library status
 
 先用 `Invoke-Library selected-target` 检查目标；请用户在 Zotero 中选好分类。`Invoke-Library import-bibtex --file new.bib` 或 `Invoke-Library import-ris --file new.ris` 只预览。展示文件、条目范围和目标，等用户明确确认后用同一命令加 `--confirm <预览返回的 confirmation>`。提醒用户操作完成前勿切换分类。失败时核对实际状态，不自动重试。搜索清单收藏由 `paper-search` 模块预览和记录，不要转成文件导入。
 
+## 重复条目和笔记绑定
+
+用户询问条目重复、应保留哪条或重新导入后笔记失联时，使用同插件 `research-notes/SKILL.md` 的 duplicates 和 sync 流程。查重只读，推荐主条目不等于用户已授权合并或删除。不要通过删除条目模拟合并。
+
 ## 按研究问题细分已有分类
 
 1. 用 `Invoke-Library collections` 确定用户指定的大分类路径和键。按问题找论文或建索引时读取同插件 `research-notes/SKILL.md`，执行其中的索引流程。仅查找或仅建索引时到此为止，不改变 Zotero。
 2. 整理分类时先递归检查覆盖、分批补齐 pending。若用户仅要只读预览，不保存索引。按 problem 的第一项归纳研究问题群，先看问题，再按需查看对象、方法和摘要。避免按方法或研究对象混分。missing 和 uncertain 默认建议放入 Uncertain，未分析的 pending 不直接归入该类。默认每篇建议一个主要子分类，次要问题保留在索引中。
-3. 通过 stdin 提交方案数组，父分类用八位分类键。target 是其直接子分类名。预览逐条列明论文、原归属、目标、理由和将新建的分类。向用户说明会替换该分支内的所有原归属，保留其他分支的归属，旧分类本身不删除。只处理明确列入方案的条目。
+3. 用 `index list --by-item` 核对所有原始条目键，避免聚合后漏掉记录。通过 stdin 提交方案数组，父分类用八位分类键。target 是其直接子分类名。预览逐条列明论文、原归属、目标、理由和将新建的分类。向用户说明会替换该分支内的所有原归属，保留其他分支的归属，旧分类本身不删除。只处理明确列入方案的条目。
 
 ```powershell
 $plan = @'

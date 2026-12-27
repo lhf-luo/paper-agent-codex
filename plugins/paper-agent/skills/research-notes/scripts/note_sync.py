@@ -24,6 +24,11 @@ class Tree:
     def __init__(self, folders, items):
         self.items = items
         self.details = {}
+        self.records = {}
+        self.invalid = set()
+        self.attachments = defaultdict(list)
+        self.note_counts = defaultdict(int)
+        self.pdf_cache = {}
         self.paths = {}
         self.chains = {}
         names = {}
@@ -91,12 +96,13 @@ class Tree:
         )
 
 
-def snapshot(keys, *, collection=None, recursive=True, with_details=False):
-    """Read one collection branch or only the keys already linked to notes/indexes."""
+def snapshot(keys, *, collection=None, recursive=True, with_details=False, audit=False):
+    """Read one branch, specific keys, or the inventory needed for identity recovery."""
 
     folders, items = {}, {}
     versions = set()
-    conn = HTTPConnection("127.0.0.1", 23119, timeout=5)
+    conn = HTTPConnection("127.0.0.1", 23119, timeout=15)
+    inventory = collection is None and keys is None
 
     def fetch(resource, *, start=None):
         conn.request(
@@ -139,6 +145,8 @@ def snapshot(keys, *, collection=None, recursive=True, with_details=False):
         if collection is not None:
             for folder in sorted(tree.select(collection, recursive)):
                 yield from pages(f"collections/{folder}/items/top")
+        elif inventory:
+            yield from pages("items/top")
         elif with_details:
             ordered = sorted(k for k in keys if KEY.fullmatch(k))
             for offset in range(0, len(ordered), 50):
@@ -158,6 +166,7 @@ def snapshot(keys, *, collection=None, recursive=True, with_details=False):
         for row in pages("collections"):
             folders[row["key"]] = row["data"]
         tree = Tree(folders, items)
+        child_counts = {}
         for row in records():
             key = row["key"]
             if not KEY.fullmatch(key):
@@ -170,14 +179,39 @@ def snapshot(keys, *, collection=None, recursive=True, with_details=False):
                 "annotation",
             ):
                 continue
-            if not isinstance(cols, list) or any(c not in folders for c in cols):
+            if not isinstance(cols, list):
                 raise ValueError("条目分类缺失或已变化，请重新同步")
+            if any(c not in folders for c in cols):
+                if not inventory:
+                    raise ValueError("条目分类缺失或已变化，请重新同步")
+                tree.invalid.add(key)
+                cols = [c for c in cols if c in folders]
             items[key] = set(cols)
-            if collection is not None or with_details:
+            child_counts[key] = row.get("meta", {}).get("numChildren", 0)
+            if keys is None or with_details:
+                tree.records[key] = data
                 tree.details[key] = (
                     " ".join((data.get("title") or "").split()) or "无标题",
                     (data.get("abstractNote") or "").strip(),
                 )
+        if inventory or audit:
+            # Count children without requesting annotation text or opening a PDF.
+            counts = defaultdict(int)
+            for row in pages("items", "&itemType=attachment"):
+                data = row["data"]
+                parent = data.get("parentItem")
+                if parent not in items or data.get("deleted"):
+                    continue
+                counts[parent] += 1
+                if data.get("contentType") == "application/pdf" or (
+                    data.get("filename") or ""
+                ).lower().endswith(".pdf"):
+                    if KEY.fullmatch(row["key"]):
+                        tree.attachments[parent].append(
+                            (row["key"], row.get("meta", {}).get("numChildren", 0))
+                        )
+            for key in items:
+                tree.note_counts[key] = max(0, child_counts.get(key, 0) - counts[key])
         if versions:
             fetch("collections?limit=1")
         if len(versions) > 1:
@@ -405,6 +439,7 @@ def rewrite(text, origin, moves, resolve, repair=False):
 
 
 def sync(root, *, dry_run=False, only=None, tree=None):
+    import paper_identity as identity
     from paper_index import Index
     from research_notes import catalog
 
@@ -418,8 +453,10 @@ def sync(root, *, dry_run=False, only=None, tree=None):
         return content[rel].decode("utf-8")
 
     papers = defaultdict(list)
+    by_id = defaultdict(list)
     stubs = defaultdict(list)
     links = {}
+    partial = set()
     pending = []
 
     def skip(rel, why):
@@ -433,6 +470,8 @@ def sync(root, *, dry_run=False, only=None, tree=None):
         elif data.get("type") == "paper":
             if key := paper_key(data):
                 papers[key].append(rel)
+                if isinstance(data.get("paper_id"), str):
+                    by_id[data["paper_id"]].append(key)
             elif scope is None and rel.parts[0] == PAPER:
                 skip(rel, "没有个人库条目键，保留原位置")
     resolve = link_index(entries)
@@ -471,6 +510,13 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             continue
         keys = {r.split(":")[1] for r in refs}
         incomplete = False
+        stable = data.get("related_paper_ids", [])
+        if not isinstance(stable, list) or any(
+            not isinstance(pid, str) or len(by_id[pid]) != 1 for pid in stable
+        ):
+            incomplete = True
+        else:
+            keys.update(by_id[pid][0] for pid in stable)
         for m in LINK.finditer(read(rel)):
             p = resolve(rel, m)
             if p is None:
@@ -492,13 +538,22 @@ def sync(root, *, dry_run=False, only=None, tree=None):
                     incomplete = True
         if incomplete:
             skip(rel, "存在未定位或未绑定 Zotero 的关联论文，保留原位置")
+            partial.add(rel)
+            if keys and scope is None:
+                links[rel] = keys
         elif keys:
             links[rel] = keys
 
     keys = active.union(*links.values())
     index = Index(root) if scope is None else None
-    if index and index.records:
-        tree = snapshot(keys | index.records.keys(), with_details=True)
+    mapping = {key: key for key in active}
+    updates, urls, restored, groups = {}, {}, [], []
+    if scope is None:
+        tree = tree or snapshot(None)
+        groups = identity.duplicates(tree, entries, full=False)["groups"]
+        mapping, updates, urls, restored = identity.recovery(
+            tree, entries, active, papers, stubs, read, pending
+        )
     elif tree is None or not keys.issubset(tree.items):
         tree = snapshot(keys) if keys else Tree({}, {})
     moves, changes, generated, obsolete = {}, {}, {}, set()
@@ -510,8 +565,9 @@ def sync(root, *, dry_run=False, only=None, tree=None):
         if any(entries[rel].get(k) != v for k, v in values.items()):
             changes[rel] = patch_fields(read(rel), values)
 
-    for key in sorted(active):
-        rel = papers[key][0]
+    paper_ids = {owners[0]: pid for pid, owners in by_id.items() if len(owners) == 1}
+    for old, key in sorted(mapping.items()):
+        rel = papers[old][0]
         if key not in tree.items:
             skip(rel, "Zotero 条目不存在或已删除")
             continue
@@ -519,26 +575,52 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             key, entries[rel].get("primary_collection"), Path(*rel.parts[1:-1])
         )
         dest = Path(PAPER) / path / rel.name
+        values = updates.get(rel, {})
+        if pid := values.get("paper_id") or entries[rel].get("paper_id"):
+            paper_ids[key] = pid
         arrange(
             rel,
             dest.parent,
-            dict(primary_collection=primary or "", collections=sorted(tree.items[key])),
+            dict(
+                **values,
+                primary_collection=primary or "",
+                collections=sorted(tree.items[key]),
+            ),
         )
-        obsolete.update(stubs[key])
+        obsolete.update(stubs[old])
         for c in sorted(tree.items[key] - {primary}):
             new = Path(PAPER) / tree.paths[c] / f"{rel.stem} (链接-{key}).md"
-            if new in entries and new not in stubs[key]:
+            if new in entries and new not in stubs[old]:
                 raise ValueError(f"嵌入文件被占用，未覆盖：{new}")
             generated[new] = embed(key, dest)
             obsolete.discard(new)
-        for stub in stubs[key]:
+        for stub in stubs[old]:
             if stub in obsolete:
                 moves[stub] = dest
 
+    aliases = dict(mapping)
+    if scope is None:
+        aliases.update(
+            identity.previous_bindings(tree, entries, papers, mapping, index)
+        )
     for rel, refs in links.items():
-        if not refs.issubset(tree.items):
-            skip(rel, "部分关联论文不在 Zotero 个人库，保留原位置")
+        remapped = {aliases.get(k, k) for k in refs}
+        if (
+            rel in partial
+            or not remapped.issubset(tree.items)
+            or remapped & tree.invalid
+            or refs & (active - mapping.keys())
+        ):
+            if rel not in partial:
+                skip(rel, "部分关联论文缺失或身份待核对，保留原位置")
+            if remapped != refs:
+                arrange(
+                    rel,
+                    rel.parent,
+                    {"related_papers": ["users/0:" + k for k in sorted(remapped)]},
+                )
             continue
+        refs = remapped
         key, path = tree.common(
             refs, Path(*rel.parts[1:-1]), entries[rel].get("common_collection")
         )
@@ -546,6 +628,10 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             common_collection=key or "",
             related_papers=["users/0:" + k for k in sorted(refs)],
         )
+        if any(k in paper_ids for k in refs):
+            values["related_paper_ids"] = sorted(
+                {paper_ids[k] for k in refs if k in paper_ids}
+            )
         if not entries[rel].get("type"):
             values["type"] = (
                 "comparison" if rel.parts[0] == "Comparisons" else "research_question"
@@ -555,7 +641,8 @@ def sync(root, *, dry_run=False, only=None, tree=None):
     outputs = {p: None for p in obsolete}
     for rel in moves:
         outputs[rel] = None
-    if moves or changes:
+    repair_urls = bool(urls) or any(old != new for old, new in aliases.items())
+    if moves or changes or repair_urls:
         for rel in entries:
             if (
                 rel in obsolete
@@ -563,7 +650,7 @@ def sync(root, *, dry_run=False, only=None, tree=None):
                 or entries[rel].get("type") == "paper_embed"
             ):
                 continue
-            if not moves and rel not in changes:
+            if not moves and not repair_urls and rel not in changes:
                 continue
             dest = moves.get(rel, rel)
             if dest != rel and (
@@ -571,6 +658,12 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             ):
                 raise ValueError(f"目标路径冲突，未覆盖：{dest}")
             text = changes.get(rel, read(rel))
+            if repair_urls and entries[rel].get("type") in (
+                "paper",
+                "comparison",
+                "research_question",
+            ):
+                text = identity.rewrite_urls(text, aliases, urls)
             if moves or rel in links:
                 text = rewrite(text, rel, moves, resolve, repair=rel in links)
             if dest != rel or text != read(rel):
@@ -589,7 +682,7 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             del outputs[rel], before[rel]
     index_files = []
     if index and index.records:
-        for key in index.refresh(tree):
+        for key in index.refresh(tree, aliases):
             pending.append({"key": key, "reason": "条目已不在个人库，将从索引移除"})
         old_index, new_index = index.plan()
         if outputs.keys() & new_index.keys():
@@ -598,6 +691,9 @@ def sync(root, *, dry_run=False, only=None, tree=None):
         outputs.update(new_index)
         index_files = [p.as_posix() for p in new_index]
     result = dict(
+        restored=restored,
+        duplicates=groups,
+        pdf_links_updated=len(urls),
         index_files=index_files,
         dry_run=dry_run,
         moves={
