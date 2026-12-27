@@ -1,4 +1,4 @@
 interface:
   display_name: "研究笔记"
-  short_description: "按 Zotero 分类同步论文笔记、研究问题和多篇对比"
+  short_description: "按研究问题索引和查找论文，同步 Zotero 分类与 Obsidian 笔记"
   default_prompt: "请用 $research-notes 查找这篇论文的已有笔记。"

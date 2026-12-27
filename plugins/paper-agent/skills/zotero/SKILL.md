@@ -1,6 +1,6 @@
 ---
 name: zotero
-description: "在 Paper Agent 内检索用户本机 Zotero 文库，查看分类与标签、导出 BibTeX、向 LaTeX 或 Markdown 草稿插入引用，按需读取附件索引、确认导入 BibTeX/RIS。公网检索、历史清单或从检索结果收藏论文使用 paper-search。"
+description: "在 Paper Agent 内检索本机 Zotero 文库，按研究问题查找论文、预览并确认细分分类，查看标签、导出 BibTeX、插入引用，按需读取附件索引、确认导入 BibTeX/RIS。公网检索、历史清单或从检索结果收藏论文使用 paper-search。"
 ---
 
 # Paper Agent · Zotero 文库
@@ -14,7 +14,7 @@ description: "在 Paper Agent 内检索用户本机 Zotero 文库，查看分类
 ```powershell
 $Skill = '<此 SKILL.md 所在目录的绝对路径>'
 function Invoke-Library {
-    uv run --isolated --frozen --project "$Skill" python -E -B -X utf8 "$Skill/scripts/library.py" @args
+    $input | uv run --isolated --frozen --project "$Skill" python -E -B -X utf8 "$Skill/scripts/library.py" @args
 }
 Invoke-Library status
 ```
@@ -30,6 +30,21 @@ Invoke-Library status
 ## 导入文件
 
 先用 `Invoke-Library selected-target` 检查目标；请用户在 Zotero 中选好分类。`Invoke-Library import-bibtex --file new.bib` 或 `Invoke-Library import-ris --file new.ris` 只预览。展示文件、条目范围和目标，等用户明确确认后用同一命令加 `--confirm <预览返回的 confirmation>`。提醒用户操作完成前勿切换分类。失败时核对实际状态，不自动重试。搜索清单收藏由 `paper-search` 模块预览和记录，不要转成文件导入。
+
+## 按研究问题细分已有分类
+
+1. 用 `Invoke-Library collections` 确定用户指定的大分类路径和键。按问题找论文或建索引时读取同插件 `research-notes/SKILL.md`，执行其中的索引流程。仅查找或仅建索引时到此为止，不改变 Zotero。
+2. 整理分类时先递归检查覆盖、分批补齐 pending。若用户仅要只读预览，不保存索引。按 problem 的第一项归纳研究问题群，先看问题，再按需查看对象、方法和摘要。避免按方法或研究对象混分。missing 和 uncertain 默认建议放入 Uncertain，未分析的 pending 不直接归入该类。默认每篇建议一个主要子分类，次要问题保留在索引中。
+3. 通过 stdin 提交方案数组，父分类用八位分类键。target 是其直接子分类名。预览逐条列明论文、原归属、目标、理由和将新建的分类。向用户说明会替换该分支内的所有原归属，保留其他分支的归属，旧分类本身不删除。只处理明确列入方案的条目。
+
+```powershell
+$plan = @'
+[{"key":"ABCD1234","target":"深层状态探索","reason":"主要问题是复杂依赖导致深层状态不可达"},{"key":"EFGH5678","target":"Uncertain","reason":"缺少摘要"}]
+'@
+$plan | Invoke-Library organize --collection $parentKey
+```
+
+4. **用户确认预览后**，原样提交 `$plan | Invoke-Library organize --collection $parentKey --confirm $confirmation`，使用预览返回的 confirmation。方案或条目变化时重新预览。若 sync_required 为真，执行下面的整批同步。部分成功或失败时说明已核实的结果，先核对实际状态，勿自动重试。
 
 ## AI 调整分类后的笔记同步
 

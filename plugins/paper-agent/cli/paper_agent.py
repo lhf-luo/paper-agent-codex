@@ -93,6 +93,12 @@ def main():
         "--version", action="store_true", help="Show the installed plugin version"
     )
     commands = parser.add_subparsers(dest="command")
+    index = commands.add_parser(
+        "index", add_help=False, help="Query or maintain Markdown paper indexes"
+    )
+    index.add_argument("action", nargs="?")
+    index.add_argument("options", nargs=argparse.REMAINDER)
+    index.add_argument("-h", "--help", action="store_true")
     sync = commands.add_parser(
         "sync", help="Align Obsidian notes with Zotero collections"
     )
@@ -114,7 +120,7 @@ def main():
     root = installed()
     if args.version:
         return print(f"Paper Agent {root.name}")
-    if args.command == "sync":
+    if args.command in ("sync", "index"):
         skill = root / "skills/research-notes"
         command = [
             "uv",
@@ -131,10 +137,10 @@ def main():
             "-X",
             "utf8",
             str(skill / "scripts/research_notes.py"),
-            "sync",
+            *sys.argv[1:],
         ]
-        if args.dry_run:
-            command.append("--dry-run")
+        if sys.argv[1:] == ["index"]:
+            command.append("--help")
         raise SystemExit(subprocess.run(command).returncode)
     url = panel_url(root, args.view)
     print(url, flush=True)

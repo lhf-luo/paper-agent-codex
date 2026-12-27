@@ -1,4 +1,4 @@
 interface:
   display_name: "Zotero 文库"
-  short_description: "检索本机文库，导出 BibTeX，向草稿插入引用或确认导入文献"
+  short_description: "检索本机文库，按研究问题整理分类，导出 BibTeX 与插入引用"
   default_prompt: "请用 $zotero 在本机文库中查找相关论文并列出引用键。"

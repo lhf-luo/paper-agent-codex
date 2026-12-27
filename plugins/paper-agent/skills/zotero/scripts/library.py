@@ -117,6 +117,9 @@ def cite(lib, args):
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    organize = commands.add_parser("organize", help="预览或确认按研究问题细分分类")
+    organize.add_argument("--collection", required=True, help="Zotero 父分类键")
+    organize.add_argument("--confirm")
     for name in ("status", "collections", "tags", "groups", "selected-target"):
         commands.add_parser(name)
     for name in ("search", "inventory", "citations"):
@@ -154,6 +157,10 @@ def build_parser():
 
 def execute(lib, args):
     cmd = args.command
+    if cmd == "organize":
+        from organize import organize
+
+        return organize(lib, args.collection, json.load(sys.stdin), args.confirm)
     key = getattr(args, "item_key", None)
     if key is not None and not re.fullmatch(r"[A-Za-z0-9]{8}", key):
         raise ValueError("请指定一个 Zotero 条目键")

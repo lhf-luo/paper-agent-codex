@@ -2,6 +2,7 @@
   "scripts/research_notes.py",
   "scripts/questions.py",
   "scripts/note_sync.py",
+  "scripts/paper_index.py",
   "pyproject.toml",
   "uv.lock"
 ]

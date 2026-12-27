@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import note_sync
+import paper_index
 import questions
 
 CONFIG = Path.home() / ".config/paper-agent/notes.json"
@@ -128,7 +129,8 @@ def catalog(root):
                 data = metadata(path)
             except (yaml.YAMLError, UnicodeError):
                 continue
-            yield path, data
+            if data.get("type") != "paper_index":
+                yield path, data
 
 
 def lookup(root, ids, title, entries=None):
@@ -349,6 +351,7 @@ def main():
     commands.add_parser("status")
     sync = commands.add_parser("sync")
     sync.add_argument("--dry-run", action="store_true")
+    paper_index.add_commands(commands)
     questions.add_commands(commands)
     for name in ("note", "inspect", "save", "open"):
         note_arguments(commands.add_parser(name))
@@ -360,6 +363,8 @@ def main():
     root = vault()
     if args.command == "sync":
         return note_sync.sync(root, dry_run=args.dry_run)
+    if args.command == "index":
+        return paper_index.execute(root, args)
     if args.command in ("rq", "comparison"):
         return questions.execute(root, args, list(catalog(root)), category)
     if args.command in ("note", "inspect", "save", "open"):

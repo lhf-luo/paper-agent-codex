@@ -90,6 +90,23 @@ PDF 在面板里首次渲染成功时自动标为「阅读中」。在阅读器�
 
 笔记查找扫描仓库非隐藏目录中的 Markdown 文件头，识别 DOI、arXiv 编号、Zotero 文库与条目键、PDF 指纹。保留文件头即可自行移动或重命名。已有笔记优先；仅标题相同、存在冲突或多份匹配时需核对。旧版笔记不会自动迁移，带 `pdf_sha256` 的旧笔记放入新库后可以按原 PDF 识别。无需另建索引。
 
+## 按研究问题查找和整理 Zotero 论文
+
+先打开 Zotero 桌面端，启用本地 API，并配置共享 Obsidian 仓库。对 Paper Agent 说“给 Fuzz 和子分类建立论文索引”，或“在 Fuzz 下找出研究系统调用依赖的论文”。索引使用 Markdown，不需要数据库或单篇阅读笔记。
+
+每个分类的 `Papers/<分类路径>/_Index.md` 只记录直接属于它的论文。AI 分批从摘要中提取**研究对象、研究问题、核心方法**，主要问题排在第一位。摘要没变时复用结果。多分类副本统一维护，递归查询按 Zotero 条目键去重。请通过插件更新索引，手改文件或同名冲突会阻止覆盖。
+
+```powershell
+paper-agent index status --collection Fuzz --recursive
+paper-agent index pending --collection Fuzz --recursive --limit 10
+paper-agent index list --collection Fuzz --recursive --fields problem
+paper-agent index search "系统调用依赖" --collection Fuzz --recursive
+```
+
+这些命令只读。默认仅查分类直属条目，`--recursive` 包含子分类，`--start` 和 `--limit` 控制分页。查询会读取本机 Zotero 核对归属和摘要变化。关键词按子串匹配。状态包括 ready（已提取）、pending（待提取）、missing（无摘要）和 uncertain（问题待确认）。`pending` 输出待分析的摘要，AI 处理后通过 `index save` 写入，具体格式见 [研究笔记技能](skills/research-notes/SKILL.md)。不会自动阅读 PDF。
+
+要细分大分类，可以说“按主要研究问题整理 Fuzz，先给我预览”。缺摘要或问题仍不明确的条目默认建议放入 `Uncertain`。你确认后，插件将方案中的条目移到各自对应的直接子分类，保留分支外的归属和原有分类目录，再同步笔记与索引。手动调整分类后可运行 `paper-agent sync`，新增或更新的摘要需要再让 AI 补齐索引。
+
 ## 按 Zotero 分类同步 Obsidian
 
 在 Zotero 个人库手动调整分类后，对 Paper Agent 说“同步笔记”，或使用下面的命令。旧版全局启动器需要重新执行安装脚本，详见上文。预览不写文件。

@@ -23,6 +23,7 @@ class Tree:
 
     def __init__(self, folders, items):
         self.items = items
+        self.details = {}
         self.paths = {}
         self.chains = {}
         names = {}
@@ -75,15 +76,29 @@ class Tree:
         chosen = self.choose(deepest, previous, current)
         return chosen, self.paths[chosen] if chosen else Path()
 
+    def select(self, collection, recursive):
+        path = collection.strip().replace("\\", "/").strip("/").casefold()
+        hits = [k for k, p in self.paths.items() if p.as_posix().casefold() == path]
+        if not hits and collection in self.paths:
+            hits = [collection]
+        if len(hits) != 1:
+            raise ValueError("请指定完整的 Zotero 分类路径或分类键")
+        key = hits[0]
+        return (
+            {k for k, chain in self.chains.items() if key in chain}
+            if recursive
+            else {key}
+        )
 
-def snapshot(keys):
-    """Read only collection metadata and the requested personal-library items."""
+
+def snapshot(keys, *, collection=None, recursive=True, with_details=False):
+    """Read one collection branch or only the keys already linked to notes/indexes."""
 
     folders, items = {}, {}
     versions = set()
     conn = HTTPConnection("127.0.0.1", 23119, timeout=5)
 
-    def fetch(resource):
+    def fetch(resource, *, start=None):
         conn.request(
             "GET",
             "/api/users/0/" + resource,
@@ -95,7 +110,7 @@ def snapshot(keys):
         )
         res = conn.getresponse()
         content = res.read()
-        if res.status == 404 and resource.startswith("items/"):
+        if res.status == 404 and re.fullmatch(r"items/[A-Z0-9]{8}", resource):
             return None
         if res.status != 200:
             raise ValueError(f"Zotero 读取失败 HTTP {res.status}")
@@ -103,25 +118,50 @@ def snapshot(keys):
             version := res.getheader("Last-Modified-Version")
         ):
             versions.add(version)
-        return json.loads(content)
+        result = json.loads(content)
+        total = res.getheader("Total-Results")
+        if start is not None and total and isinstance(result, list):
+            if len(result) != min(100, max(0, int(total) - start)):
+                raise ValueError("Zotero 分页数据不完整，请重新执行")
+        return result
+
+    def pages(resource, params=""):
+        for start in range(0, 100000, 100):
+            rows = fetch(f"{resource}?limit=100&start={start}{params}", start=start)
+            if not isinstance(rows, list):
+                raise TypeError("列表响应格式无效")
+            yield from rows
+            if len(rows) < 100:
+                return
+        raise ValueError("列表超出可校验范围")
+
+    def records():
+        if collection is not None:
+            for folder in sorted(tree.select(collection, recursive)):
+                yield from pages(f"collections/{folder}/items/top")
+        elif with_details:
+            ordered = sorted(k for k in keys if KEY.fullmatch(k))
+            for offset in range(0, len(ordered), 50):
+                batch = ordered[offset : offset + 50]
+                for row in pages("items/top", "&itemKey=" + ",".join(batch)):
+                    if row["key"] not in batch:
+                        raise ValueError("Zotero 返回了请求范围外的条目，停止同步")
+                    yield row
+        else:
+            for key in sorted(keys):
+                if KEY.fullmatch(key):
+                    row = fetch("items/" + key)
+                    if row and row.get("key") == key:
+                        yield row
 
     try:
-        for start in range(0, 10000, 100):
-            rows = fetch(f"collections?limit=100&start={start}")
-            if not isinstance(rows, list):
-                raise TypeError("分类响应格式无效")
-            for row in rows:
-                folders[row["key"]] = row["data"]
-            if len(rows) < 100:
-                break
-        else:
-            raise ValueError("分类列表超出可校验范围")
-        for key in sorted(keys):
+        for row in pages("collections"):
+            folders[row["key"]] = row["data"]
+        tree = Tree(folders, items)
+        for row in records():
+            key = row["key"]
             if not KEY.fullmatch(key):
-                continue
-            row = fetch("items/" + key)
-            if not row or row.get("key") != key:
-                continue
+                raise ValueError("无效的 Zotero 条目键")
             data = row["data"]
             cols = data.get("collections")
             if data.get("deleted") or data.get("itemType") in (
@@ -133,11 +173,16 @@ def snapshot(keys):
             if not isinstance(cols, list) or any(c not in folders for c in cols):
                 raise ValueError("条目分类缺失或已变化，请重新同步")
             items[key] = set(cols)
+            if collection is not None or with_details:
+                tree.details[key] = (
+                    " ".join((data.get("title") or "").split()) or "无标题",
+                    (data.get("abstractNote") or "").strip(),
+                )
         if versions:
             fetch("collections?limit=1")
         if len(versions) > 1:
             raise ValueError("同步过程中 Zotero 文库有更新，请重新执行")
-        return Tree(folders, items)
+        return tree
     except (HTTPException, OSError, KeyError, TypeError, AttributeError) as exc:
         raise ValueError("无法读取 Zotero 个人库，请检查桌面端与本地 API") from exc
     finally:
@@ -360,6 +405,7 @@ def rewrite(text, origin, moves, resolve, repair=False):
 
 
 def sync(root, *, dry_run=False, only=None, tree=None):
+    from paper_index import Index
     from research_notes import catalog
 
     entries = {p.relative_to(root): data for p, data in catalog(root)}
@@ -450,7 +496,10 @@ def sync(root, *, dry_run=False, only=None, tree=None):
             links[rel] = keys
 
     keys = active.union(*links.values())
-    if tree is None or not keys.issubset(tree.items):
+    index = Index(root) if scope is None else None
+    if index and index.records:
+        tree = snapshot(keys | index.records.keys(), with_details=True)
+    elif tree is None or not keys.issubset(tree.items):
         tree = snapshot(keys) if keys else Tree({}, {})
     moves, changes, generated, obsolete = {}, {}, {}, set()
 
@@ -538,7 +587,18 @@ def sync(root, *, dry_run=False, only=None, tree=None):
         before[rel] = content.get(rel)
         if before[rel] == outputs[rel]:
             del outputs[rel], before[rel]
+    index_files = []
+    if index and index.records:
+        for key in index.refresh(tree):
+            pending.append({"key": key, "reason": "条目已不在个人库，将从索引移除"})
+        old_index, new_index = index.plan()
+        if outputs.keys() & new_index.keys():
+            raise ValueError("笔记目标与索引文件冲突")
+        before.update(old_index)
+        outputs.update(new_index)
+        index_files = [p.as_posix() for p in new_index]
     result = dict(
+        index_files=index_files,
         dry_run=dry_run,
         moves={
             a.as_posix(): b.as_posix() for a, b in moves.items() if a not in obsolete

@@ -25,7 +25,7 @@ python -X utf8 scripts/build.py
 本机保留的 `tests/` 和 `literature_search/tests/` 由 Git 忽略。构建不需要这些目录。两套测试均在本地时，可执行以下命令。
 
 ```powershell
-uv run --frozen --project literature_search python -X utf8 -m pytest --import-mode=importlib -q tests literature_search/tests
+uv run --with pyyaml --frozen --project literature_search python -X utf8 -m pytest --import-mode=importlib -q tests literature_search/tests
 ```
 
 ## 版本提交
@@ -35,6 +35,8 @@ uv run --frozen --project literature_search python -X utf8 -m pytest --import-mo
 提交标题使用插件清单中的版本号和主要功能，例如“Paper Agent 0.12.0 支持按 Zotero 分类同步 Obsidian 笔记”。正文列出新增功能、修复和需要用户注意的用法变化。提交后用 `git log -1` 和 `git status --short` 核对结果。仅在用户明确要求时推送。
 
 ## 模块说明
+
+分类索引由 `research-notes/scripts/paper_index.py` 管理。提取结果用 Zotero 条目键与摘要指纹校验，Markdown 副本与笔记共用 `note_sync.py` 的备份和回滚。仅显式同步时重排已有索引，单篇笔记写入不会触发全库索引扫描。分类整理使用 `zotero/scripts/organize.py` 预览与校验方案，确认后逐条写入并回读核对。Zotero 端没有整批回滚，部分失败时请先核对实际状态。
 
 插件清单位于 `plugins/paper-agent/.codex-plugin/plugin.json`，市场条目 `paper-agent@paper-agent-local` 位于 `.agents/plugins/marketplace.json`。当前模块为 `paper-panel`、`paper-search`、`paper-reading`、`research-notes` 和 `zotero`。
 
